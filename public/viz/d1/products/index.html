@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+<title>Vectors, matrices, and linear algebra</title>
+<style>
+html, body { margin: 0; height: 100%; background: #fff; color: #222; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+#room { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+svg { display: block; }
+.field { position: absolute; box-sizing: border-box; margin: 0; padding: 0 12px; border: 0; border-radius: 4px; background: none; font: 700 30px "Helvetica Neue", Helvetica, Arial, sans-serif; user-select: text; -webkit-user-select: text; }
+.field:focus { outline: 5px solid #ffe27a; outline-offset: 1px; }
+.hint { position: absolute; padding: 4px 10px; background: #ffe27a; border-radius: 4px; font-size: 20px; white-space: nowrap; }
+#bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-top: 2px solid #222; }
+button, select { font: inherit; font-size: 15px; padding: 6px 12px; border: 2px solid #222; background: #fff; color: #222; border-radius: 6px; white-space: nowrap; }
+button:disabled { opacity: .35; }
+#parts { display: flex; gap: 4px; }
+#parts button { border-color: #b4bcc4; padding: 6px 9px; }
+#parts button.on { border-color: #222; background: #ffe27a; }
+#parts button.opens { margin-left: 18px; }
+#jump { flex: 0 1 190px; min-width: 130px; }
+#next { background: #222; color: #fff; min-width: 76px; }
+#pos { flex: 1 0 200px; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.cell, .out, .under { position: absolute; margin: 0; box-sizing: border-box; font-family: Menlo, Consolas, monospace; white-space: pre; tab-size: 4; }
+.cell { background: #f4f6f8; border: 2px solid #222; border-radius: 4px; padding: 9px 12px; color: #222; resize: none; overflow: auto; user-select: text; -webkit-user-select: text; }
+/* one cell for a whole session: the letters stand in .under, comments grey, the lines of this step yellow; the cell over it is clear */
+.under { background: #f4f6f8; border: 2px solid #222; border-radius: 4px; padding: 9px 12px; overflow: hidden; }
+.under div { height: 1lh; margin: 0 -12px; padding: 0 12px; }
+.under .new { background: #ffe27a; }
+.under .hash { color: #66707a; }
+.cell.clear { background: none; border-color: transparent; color: transparent; caret-color: #222; }
+.out .past { color: #66707a; }
+.chip:hover rect { fill: #e9edf0; }
+.out { font-size: 18px; line-height: 25px; padding: 6px 2px 6px 12px; border-left: 5px solid #169a83; overflow: auto; }
+.out.bad { border-color: #cc0000; color: #a00000; white-space: pre-wrap; }
+.fault { position: absolute; font: 18px/22px Menlo, Consolas, monospace; color: #a00000; white-space: pre-wrap; }
+.run { position: absolute; font-size: 18px; padding: 5px 16px; }
+.py { position: absolute; font-size: 17px; line-height: 18px; color: #66707a; }
+body.sheet { display: block; height: auto; overflow: visible; }
+.tile { display: inline-block; vertical-align: top; margin: 0 8px 8px 0; font-size: 13px; line-height: 18px; }
+.tile > div { position: relative; overflow: hidden; outline: 1px solid #b4bcc4; }
+.host { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+@media (max-width: 1000px) { #parts { display: none; } }
+@media (max-width: 640px) { #pos, #full { display: none; } #jump { flex: 1; min-width: 0; } }
+</style>
+</head>
+<body>
+<div id="room"><div id="stage"></div></div>
+<div id="bar"><div id="parts"></div><select id="jump" aria-label="Slide"></select><span id="pos"></span><button id="full">Full screen</button><button id="back">Back</button><button id="next">Next</button></div>
+<script>
+'use strict';
+const PAGE = {"title": "Vectors, matrices, and linear algebra", "parts": [{"id": "inner", "name": "The inner product", "short": "Inner product", "what": "Anna goes shopping: counts times prices, added up.", "first": 1}, {"id": "live1", "name": "Live coding: the inner product", "short": "Live coding", "what": "Two lists and a loop over their positions.", "session": "inner", "show": ["purchase", "prices", "short", "inner(purchase, prices)"], "kind": "live", "grow": true, "base": [], "steps": [{"title": "The prices and a purchase", "given": false, "say": "Two lists in the same order: oil, raisins, stool.", "after": "Python counts from 0: `purchase[0]` is the number of jars of oil.", "code": "prices = [10, 5, 20]\npurchase = [2, 3, 2]\nprint(purchase[0])", "run": {"out": "2\n", "old": "", "was": {}, "values": {"purchase": [2, 3, 2], "prices": [10, 5, 20]}, "rounds": [], "at": [], "error": null}}, {"title": "The positions", "given": false, "say": "Each count belongs to the price at the same position. The loop goes over the positions.", "after": "`range(len(purchase))` gives the positions 0, 1 and 2.", "code": "for i in range(len(purchase)):\n    print(i, purchase[i], prices[i])", "run": {"out": "2\n0 2 10\n1 3 5\n2 2 20\n", "old": "2\n", "was": {"purchase": [2, 3, 2], "prices": [10, 5, 20]}, "values": {"purchase": [2, 3, 2], "prices": [10, 5, 20]}, "rounds": [], "at": [], "error": null}}, {"title": "The inner product", "given": false, "say": "Count times price, added up: a total that starts at 0.", "after": "Anna pays 75 francs, Marco 30.", "code": "def inner(x, u):\n    total = 0\n    for i in range(len(x)):\n        total = total + x[i] * u[i]\n    return total\nprint(inner(purchase, prices))\nprint(inner([2, 2, 0], prices))", "run": {"out": "2\n0 2 10\n1 3 5\n2 2 20\n75\n30\n", "old": "2\n0 2 10\n1 3 5\n2 2 20\n", "was": {"purchase": [2, 3, 2], "prices": [10, 5, 20]}, "values": {"purchase": [2, 3, 2], "prices": [10, 5, 20], "inner(purchase, prices)": 75}, "rounds": [], "at": [], "error": null}}, {"title": "Lengths", "given": false, "say": "And if the price of the stool is missing?", "after": "`short` has no entry at position 2: Python stops at `u[2]`.", "stops": true, "code": "short = [10, 5]\nprint(inner(purchase, short))", "run": {"out": "2\n0 2 10\n1 3 5\n2 2 20\n75\n30\n", "old": "2\n0 2 10\n1 3 5\n2 2 20\n75\n30\n", "was": {"purchase": [2, 3, 2], "prices": [10, 5, 20], "inner(purchase, prices)": 75}, "values": {"purchase": [2, 3, 2], "prices": [10, 5, 20], "short": [10, 5], "inner(purchase, prices)": 75}, "rounds": [], "at": [], "error": "IndexError: list index out of range (the cell, line 9)"}}]}, {"id": "vector", "name": "The matrix-vector product", "short": "Matrix and vector", "what": "Two purchases, the same prices: a cost for each purchase.", "first": 8}, {"id": "live2", "name": "Live coding: the matrix-vector product", "short": "Live coding", "what": "A list of rows, and a loop over the rows.", "session": "matvec", "base": ["prices = [10, 5, 20]\npurchase = [2, 3, 2]\nprint(purchase[0])\nfor i in range(len(purchase)):\n    print(i, purchase[i], prices[i])\ndef inner(x, u):\n    total = 0\n    for i in range(len(x)):\n        total = total + x[i] * u[i]\n    return total\nprint(inner(purchase, prices))\nprint(inner([2, 2, 0], prices))"], "show": ["purchases", "prices", "matvec(purchases, prices)"], "kind": "live", "grow": true, "steps": [{"title": "The purchases as a matrix", "given": false, "say": "A matrix is a list of rows. Every row is a list.", "after": "Row 1, entry 0: the jars of oil in Marco's purchase.", "code": "purchases = [[2, 3, 2],\n             [2, 2, 0]]\nprint(purchases[1][0])", "run": {"out": "2\n", "old": "", "was": {"prices": [10, 5, 20]}, "values": {"purchases": [[2, 3, 2], [2, 2, 0]], "prices": [10, 5, 20]}, "rounds": [], "at": [], "error": null}}, {"title": "One row", "given": false, "say": "A row is a purchase, so `inner` gives its cost.", "after": "Marco pays 30 francs.", "code": "print(inner(purchases[1], prices))", "run": {"out": "2\n30\n", "old": "2\n", "was": {"purchases": [[2, 3, 2], [2, 2, 0]], "prices": [10, 5, 20]}, "values": {"purchases": [[2, 3, 2], [2, 2, 0]], "prices": [10, 5, 20]}, "rounds": [], "at": [], "error": null}}, {"title": "Every row", "given": false, "say": "The same for every row. `append` puts a value at the end of a list.", "after": "One cost per purchase: 75 and 30 francs.", "code": "def matvec(X, u):\n    p = []\n    for row in X:\n        p.append(inner(row, u))\n    return p\nprint(matvec(purchases, prices))", "run": {"out": "2\n30\n[75, 30]\n", "old": "2\n30\n", "was": {"purchases": [[2, 3, 2], [2, 2, 0]], "prices": [10, 5, 20]}, "values": {"purchases": [[2, 3, 2], [2, 2, 0]], "prices": [10, 5, 20], "matvec(purchases, prices)": [75, 30]}, "rounds": [], "at": [], "error": null}}]}, {"id": "matrix", "name": "The matrix-matrix product", "short": "Two matrices", "what": "The goods also weigh something: francs and kilograms for each purchase.", "first": 15}, {"id": "live3", "name": "Live coding: the matrix-matrix product", "short": "Live coding", "what": "Row by row in a loop, and the same with NumPy.", "session": "matmat", "base": ["prices = [10, 5, 20]\npurchase = [2, 3, 2]\nprint(purchase[0])\nfor i in range(len(purchase)):\n    print(i, purchase[i], prices[i])\ndef inner(x, u):\n    total = 0\n    for i in range(len(x)):\n        total = total + x[i] * u[i]\n    return total\nprint(inner(purchase, prices))\nprint(inner([2, 2, 0], prices))", "purchases = [[2, 3, 2],\n             [2, 2, 0]]\nprint(purchases[1][0])\nprint(inner(purchases[1], prices))\ndef matvec(X, u):\n    p = []\n    for row in X:\n        p.append(inner(row, u))\n    return p\nprint(matvec(purchases, prices))"], "show": ["purchases", "[list(r) for r in zip(prices, kilos)]", "[[c] for c in matvec(purchases, kilos)]", "[list(r) for r in XU]"], "kind": "live", "grow": true, "steps": [{"title": "The kilograms", "given": false, "say": "Oil 9 kg, raisins 2 kg, stool 7 kg. `matvec` works for them too.", "after": "Anna carries 38 kg, Marco 22 kg.", "code": "kilos = [9, 2, 7]\nprint(matvec(purchases, kilos))", "run": {"out": "[38, 22]\n", "old": "", "was": {"purchases": [[2, 3, 2], [2, 2, 0]]}, "values": {"purchases": [[2, 3, 2], [2, 2, 0]], "[list(r) for r in zip(prices, kilos)]": [[10, 9], [5, 2], [20, 7]], "[[c] for c in matvec(purchases, kilos)]": [[38], [22]]}, "rounds": [], "at": [], "error": null}}, {"title": "Row by row", "given": false, "say": "A row of the result holds two numbers: the cost of the purchase and its kilograms.", "after": "The matrix-matrix product: one row per purchase.", "code": "XU = []\nfor row in purchases:\n    XU.append([inner(row, prices), inner(row, kilos)])\nprint(XU)", "run": {"out": "[38, 22]\n[[75, 38], [30, 22]]\n", "old": "[38, 22]\n", "was": {"purchases": [[2, 3, 2], [2, 2, 0]], "[list(r) for r in zip(prices, kilos)]": [[10, 9], [5, 2], [20, 7]], "[[c] for c in matvec(purchases, kilos)]": [[38], [22]]}, "values": {"purchases": [[2, 3, 2], [2, 2, 0]], "[list(r) for r in zip(prices, kilos)]": [[10, 9], [5, 2], [20, 7]], "[[c] for c in matvec(purchases, kilos)]": [[38], [22]], "[list(r) for r in XU]": [[75, 38], [30, 22]]}, "rounds": [], "at": [], "error": null}}, {"title": "NumPy", "given": false, "say": "NumPy is a library for matrices. Its sign for the matrix product is `@`.", "after": "The same four numbers from one short line.", "code": "import numpy as np\nX = np.array(purchases)\nU = np.array([[10, 9],\n              [5, 2],\n              [20, 7]])\nprint(X @ U)", "run": {"out": "[38, 22]\n[[75, 38], [30, 22]]\n[[75 38]\n [30 22]]\n", "old": "[38, 22]\n[[75, 38], [30, 22]]\n", "was": {"purchases": [[2, 3, 2], [2, 2, 0]], "[list(r) for r in zip(prices, kilos)]": [[10, 9], [5, 2], [20, 7]], "[[c] for c in matvec(purchases, kilos)]": [[38], [22]], "[list(r) for r in XU]": [[75, 38], [30, 22]]}, "values": {"purchases": [[2, 3, 2], [2, 2, 0]], "[list(r) for r in zip(prices, kilos)]": [[10, 9], [5, 2], [20, 7]], "[[c] for c in matvec(purchases, kilos)]": [[38], [22]], "[list(r) for r in XU]": [[75, 38], [30, 22]]}, "rounds": [], "at": [], "error": null}}]}], "only": false, "pyodide": "https://cdn.jsdelivr.net/pyodide/v0.27.8/full/", "packages": ["numpy"], "runtime": "import ast\nimport io\nimport json\nimport sys\nimport time\n\nMOST, FIRST = 400, 60\nDIGITS = 1000  # a whole number in Python grows as long as there is time and memory\n\n\nclass Endless(Exception):\n    pass\n\n\ndef plain(v, depth=0):\n    if v is None or isinstance(v, (bool, str)):\n        return v\n    if isinstance(v, int):\n        if v.bit_length() < 54:\n            return v\n        v = float(v) if v.bit_length() < 1024 else float(\"inf\" if v > 0 else \"-inf\")\n    if isinstance(v, float):\n        return v if v == v and abs(v) != float(\"inf\") else repr(v)\n    if isinstance(v, (list, tuple)) and depth < 3 and len(v) <= 400:\n        return [plain(q, depth + 1) for q in v]\n    raise TypeError(\"not shown\")\n\n\ndef short(text):\n    lines = text.split(\"\\n\")\n    return text if len(lines) <= 3000 else \"\\n\".join(lines[:1500] + [\"...\"] + lines[-20:])\n\n\ndef run(job):\n    job = json.loads(job)\n    space = {\"ns\": {\"__name__\": \"__main__\"}}\n    res = {\"out\": \"\", \"old\": \"\", \"was\": {}, \"values\": {}, \"rounds\": [], \"at\": [], \"error\": None}\n    count, shown = {\"tests\": 0, \"step\": 1, \"late\": 0, \"huge\": False}, []\n\n    def state():\n        got = {}\n        for name in job[\"show\"]:\n            try:\n                v = eval(name, space[\"ns\"])\n                count[\"huge\"] = count[\"huge\"] or isinstance(v, int) and v.bit_length() > 3.33 * DIGITS\n                got[name] = plain(v)\n            except Exception:\n                pass\n        return got\n\n    def note(late):\n        n = count[\"tests\"]\n        count[\"tests\"] = n + 1\n        count[\"late\"] += late\n        if not late and n >= FIRST and (n - FIRST) % count[\"step\"]:\n            return\n        res[\"rounds\"].append(state())\n        res[\"at\"].append(n)\n        if len(res[\"at\"]) > MOST and not late:\n            count[\"step\"] *= 2\n            for name in (\"rounds\", \"at\"):\n                res[name] = res[name][:FIRST] + res[name][FIRST::2]\n        if count[\"huge\"]:\n            raise Endless(\"stopped: a number has more than {:,} digits\".format(DIGITS))\n\n    def console(i):\n        \"\"\"Prints what the cell does not print; a name that the cell does not have stays away.\"\"\"\n        try:\n            exec(shown[i], space[\"ns\"])\n        except Exception:\n            pass\n\n    def call(code, line):\n        shown.append(compile(code, \"<console>\", \"exec\"))\n        node = ast.parse(\"__console__(%d)\" % (len(shown) - 1)).body[0]\n        for n in ast.walk(node):\n            if hasattr(n, \"lineno\"):\n                n.lineno = n.end_lineno = line\n        return node\n\n    def go(code, name, watch, echo=()):\n        \"\"\"Runs code; its top-level loops are timed, and with watch the rounds of the first while loop are noted.\"\"\"\n        tree = ast.parse(code)\n        whiles = [n.lineno for n in tree.body if isinstance(n, ast.While)]\n        for first, last, what in echo:\n            mine = [n for n in tree.body if first <= n.lineno <= last]\n            loops = [n for n in mine if isinstance(n, (ast.While, ast.For))]\n            if mine and \"end\" in what:\n                tree.body.insert(tree.body.index(mine[-1]) + 1, call(what[\"end\"], mine[-1].end_lineno))\n            if loops and \"loop\" in what:\n                loops[-1].body.append(call(what[\"loop\"], loops[-1].body[-1].end_lineno))\n        space[\"ns\"][\"__console__\"] = console\n        end = time.monotonic() + job.get(\"limit\", 12)\n\n        def local(frame, event, arg):\n            if event == \"line\":\n                now = time.monotonic()\n                if watch and whiles and frame.f_lineno == whiles[0]:\n                    note(now > end)\n                # the first loop is stopped at its test, after one more whole round: so its last two states belong together\n                if now > end and not (count[\"tests\"] and count[\"late\"] < 2 and now < end + 1):\n                    raise Endless(\"stopped after %d seconds: the loop does not end\" % job.get(\"limit\", 12))\n            return local\n\n        def calls(frame, event, arg):\n            return local if frame.f_code.co_filename == name and frame.f_code.co_name == \"<module>\" else None\n\n        cell = compile(tree, name, \"exec\")\n        if any(isinstance(n, (ast.While, ast.For)) for n in tree.body):\n            sys.settrace(calls)\n        try:\n            exec(cell, space[\"ns\"])\n        finally:\n            sys.settrace(None)\n\n    keep, out, quiet, where = sys.stdout, io.StringIO(), io.StringIO(), \"an earlier step\"\n\n    def begin():\n        \"\"\"A new program: there is only what the earlier sessions gave.\"\"\"\n        space[\"ns\"], sys.stdout = {\"__name__\": \"__main__\"}, io.StringIO()\n        for code in job.get(\"base\", []):\n            go(code, \"<before>\", False)\n\n    try:\n        begin()\n        sys.stdout = quiet\n        for code in job[\"before\"]:\n            try:\n                go(code, \"<before>\", False, job.get(\"echo\", []) if job.get(\"fresh\") else [])\n            except Exception:\n                if not job.get(\"fresh\"):\n                    raise\n        res[\"was\"], res[\"old\"] = state(), quiet.getvalue() if job.get(\"fresh\") else \"\"\n        if job.get(\"fresh\"):\n            begin()\n        sys.stdout, where = out, \"the cell\"\n        go(job[\"code\"], \"<cell>\", True, job.get(\"echo\", []))\n    except Endless as e:\n        res[\"error\"] = str(e).capitalize() + \".\"\n    except BaseException as e:\n        line = getattr(e, \"lineno\", None)\n        tb = e.__traceback__\n        while tb:\n            if tb.tb_frame.f_code.co_filename == \"<cell>\":\n                line = tb.tb_lineno\n            tb = tb.tb_next\n        res[\"error\"] = \"%s: %s (%s%s)\" % (type(e).__name__, getattr(e, \"msg\", None) or e, where, \", line %d\" % line if line else \"\")\n    finally:\n        sys.stdout = keep\n    res[\"out\"], res[\"old\"] = short(out.getvalue()), short(res[\"old\"])\n    res[\"values\"] = state()\n    if res[\"at\"] and res[\"at\"][-1] != count[\"tests\"] - 1:\n        res[\"rounds\"].append(res[\"values\"])\n        res[\"at\"].append(count[\"tests\"] - 1)\n    return json.dumps(res)\n"};
+const N = {"goods": ["oil", "raisins", "stool"], "X": [[2, 3, 2], [2, 2, 0]], "U": [[10, 9], [5, 2], [20, 7]], "u": [10, 5, 20], "p": [75, 30], "XU": [[75, 38], [30, 22]], "UX": [[38, 48, 20], [14, 19, 10], [54, 74, 40]]};
+const ICONS = {"bagel": {"box": [1.9, 5.9, 96.2, 90.2], "svg": "<path d=\"M92,51 C92,72.54 73.2,90 50,90 C26.8,90 8,72.54 8,51 C8,29.46 26.8,12 50,12 C73.2,12 92,29.46 92,51 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M92,51 C92,72.54 73.2,90 50,90 C26.8,90 8,72.54 8,51 C8,29.46 26.8,12 50,12 C73.2,12 92,29.46 92,51 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M92,51 C92,72.54 73.2,90 50,90 C26.8,90 8,72.54 8,51 C8,29.46 26.8,12 50,12 C73.2,12 92,29.46 92,51 Z\" fill=\"#efad32\"/><path d=\"M9.5,58 C14,78 30,90 50,90 C70,90 86,78 90.5,58 C82,73 68,80 50,80 C32,80 18,73 9.5,58 Z\" fill=\"#8e5400\"/><path d=\"M65.5,49 C65.5,55.9 58.56,61.5 50,61.5 C41.44,61.5 34.5,55.9 34.5,49 C34.5,42.1 41.44,36.5 50,36.5 C58.56,36.5 65.5,42.1 65.5,49 Z\" fill=\"#8e5400\"/><path d=\"M62.5,51 C62.5,56.3 56.9,60.6 50,60.6 C43.1,60.6 37.5,56.3 37.5,51 C37.5,45.7 43.1,41.4 50,41.4 C56.9,41.4 62.5,45.7 62.5,51 Z\" fill=\"#ffffff\"/><path d=\"M27.22,37.3 C28.03,38.27 27.26,40.27 25.48,41.76 C23.7,43.25 21.6,43.67 20.78,42.7 C19.97,41.73 20.74,39.73 22.52,38.24 C24.3,36.75 26.4,36.33 27.22,37.3 Z\" fill=\"#ffffff\"/><path d=\"M38.95,23.56 C39.38,24.76 37.97,26.37 35.79,27.16 C33.61,27.95 31.49,27.63 31.05,26.44 C30.62,25.24 32.03,23.63 34.21,22.84 C36.39,22.05 38.51,22.37 38.95,23.56 Z\" fill=\"#ffffff\"/><path d=\"M56.18,21.37 C56.07,22.63 54.11,23.49 51.8,23.29 C49.49,23.09 47.71,21.9 47.82,20.63 C47.93,19.37 49.89,18.51 52.2,18.71 C54.51,18.91 56.29,20.1 56.18,21.37 Z\" fill=\"#ffffff\"/><path d=\"M72.64,29.1 C72,30.2 69.86,30.15 67.85,28.99 C65.84,27.83 64.73,26 65.36,24.9 C66,23.8 68.14,23.85 70.15,25.01 C72.16,26.17 73.27,28 72.64,29.1 Z\" fill=\"#ffffff\"/><path d=\"M81.7,45.22 C80.73,46.03 78.73,45.26 77.24,43.48 C75.75,41.7 75.33,39.6 76.3,38.78 C77.27,37.97 79.27,38.74 80.76,40.52 C82.25,42.3 82.67,44.4 81.7,45.22 Z\" fill=\"#ffffff\"/><path d=\"M79.64,56.9 C80.27,58 79.16,59.83 77.15,60.99 C75.14,62.15 73,62.2 72.36,61.1 C71.73,60 72.84,58.17 74.85,57.01 C76.86,55.85 79,55.8 79.64,56.9 Z\" fill=\"#ffffff\"/><path d=\"M27.44,60.41 C26.71,61.45 24.58,61.21 22.68,59.88 C20.78,58.55 19.83,56.63 20.56,55.59 C21.29,54.55 23.42,54.79 25.32,56.12 C27.22,57.45 28.17,59.37 27.44,60.41 Z\" fill=\"#ffffff\"/><path d=\"M42.06,71.09 C41.73,72.31 39.65,72.82 37.4,72.22 C35.16,71.62 33.61,70.14 33.94,68.91 C34.27,67.69 36.35,67.18 38.6,67.78 C40.84,68.38 42.39,69.86 42.06,71.09 Z\" fill=\"#ffffff\"/><path d=\"M65.06,68.91 C65.39,70.14 63.84,71.62 61.6,72.22 C59.35,72.82 57.27,72.31 56.94,71.09 C56.61,69.86 58.16,68.38 60.4,67.78 C62.65,67.18 64.73,67.69 65.06,68.91 Z\" fill=\"#ffffff\"/>"}, "soda": {"box": [18.9, 1.9, 62.2, 97.2], "svg": "<path d=\"M33,13 L67,13 L75,25 L75,81 L67,93 L33,93 L25,81 L25,25 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M67.5,13 C67.5,15.76 59.67,18 50,18 C40.33,18 32.5,15.76 32.5,13 C32.5,10.24 40.33,8 50,8 C59.67,8 67.5,10.24 67.5,13 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,13 L67,13 L75,25 L75,81 L67,93 L33,93 L25,81 L25,25 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M67.5,13 C67.5,15.76 59.67,18 50,18 C40.33,18 32.5,15.76 32.5,13 C32.5,10.24 40.33,8 50,8 C59.67,8 67.5,10.24 67.5,13 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,13 L67,13 L75,25 L25,25 Z\" fill=\"#717b86\"/><path d=\"M25,81 L75,81 L67,93 L33,93 Z\" fill=\"#717b86\"/><path d=\"M25,25 L75,25 L75,81 L25,81 Z\" fill=\"#ec4b7c\"/><path d=\"M64,25 L75,25 L75,81 L64,81 Z\" fill=\"#b42a5e\"/><path d=\"M25,60 C35,44 44,44 52,52 C60,60 67,58 75,44 L75,57 C67,71 59,73 50,65 C42,57 34,59 25,73 Z\" fill=\"#ffffff\"/><path d=\"M67.5,13 C67.5,15.76 59.67,18 50,18 C40.33,18 32.5,15.76 32.5,13 C32.5,10.24 40.33,8 50,8 C59.67,8 67.5,10.24 67.5,13 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,12.6 C55,13.59 52.76,14.4 50,14.4 C47.24,14.4 45,13.59 45,12.6 C45,11.61 47.24,10.8 50,10.8 C52.76,10.8 55,11.61 55,12.6 Z\" fill=\"#15191e\"/><path d=\"M32.5,30 L32.5,41\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "coffee": {"box": [12.9, 1.4, 74.2, 97.7], "svg": "<path d=\"M24,29 L76,29 L69,88 Q68.4,93 63,93 L37,93 Q31.6,93 31,88 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M23,19 L77,19 C79.21,19 81,20.79 81,23 L81,26 C81,28.21 79.21,30 77,30 L23,30 C20.79,30 19,28.21 19,26 L19,23 C19,20.79 20.79,19 23,19 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27,20 L30,10 Q30.8,7.5 34,7.5 L66,7.5 Q69.2,7.5 70,10 L73,20 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24,29 L76,29 L69,88 Q68.4,93 63,93 L37,93 Q31.6,93 31,88 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M23,19 L77,19 C79.21,19 81,20.79 81,23 L81,26 C81,28.21 79.21,30 77,30 L23,30 C20.79,30 19,28.21 19,26 L19,23 C19,20.79 20.79,19 23,19 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27,20 L30,10 Q30.8,7.5 34,7.5 L66,7.5 Q69.2,7.5 70,10 L73,20 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24,29 L76,29 L69,88 Q68.4,93 63,93 L37,93 Q31.6,93 31,88 Z\" fill=\"#5b9aed\"/><path d=\"M65,30 L76,29 L69,88 Q68.4,93 63,93 L58,93 Z\" fill=\"#1f5fc0\"/><path d=\"M26.6,47 L73.4,47 L70.6,73 L29.4,73 Z\" fill=\"#ffffff\"/><path d=\"M58.14,54.91 C60.13,58.1 58.1,62.96 53.6,65.77 C49.11,68.58 43.85,68.27 41.86,65.09 C39.87,61.9 41.9,57.04 46.4,54.23 C50.89,51.42 56.15,51.73 58.14,54.91 Z\" fill=\"#1f5fc0\"/><path d=\"M43,64.5 C48,63.5 51.5,56.5 57,55.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27,20 L30,10 Q30.8,7.5 34,7.5 L66,7.5 Q69.2,7.5 70,10 L73,20 Z\" fill=\"#4a545e\"/><path d=\"M23,19 L77,19 C79.21,19 81,20.79 81,23 L81,26 C81,28.21 79.21,30 77,30 L23,30 C20.79,30 19,28.21 19,26 L19,23 C19,20.79 20.79,19 23,19 Z\" fill=\"#4a545e\"/><path d=\"M24,30 L76,30\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"2.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,14 L47,14\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "apple": {"box": [3.9, 1.6, 92.2, 97.5], "svg": "<path d=\"M50,33 C42,24 10,22 10,54 C10,76 26,93 38,93 C44,93 46,90 50,90 C54,90 56,93 62,93 C74,93 90,76 90,54 C90,22 58,24 50,33 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,35 C49,25 50,17 54,10\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"16.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,24 C58,11 71,7 82,10 C80,22 68,29 55,24 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,33 C42,24 10,22 10,54 C10,76 26,93 38,93 C44,93 46,90 50,90 C54,90 56,93 62,93 C74,93 90,76 90,54 C90,22 58,24 50,33 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,35 C49,25 50,17 54,10\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"11.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,24 C58,11 71,7 82,10 C80,22 68,29 55,24 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,33 C42,24 10,22 10,54 C10,76 26,93 38,93 C44,93 46,90 50,90 C54,90 56,93 62,93 C74,93 90,76 90,54 C90,22 58,24 50,33 Z\" fill=\"#34dbb9\"/><path d=\"M77,31 C86,36 90,44 90,54 C90,76 74,93 62,93 C58,93 56,91.6 54,90.8 C72,86 84,62 77,31 Z\" fill=\"#0b6e5c\"/><path d=\"M50,35 C49,25 50,17 54,10\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"4.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,24 C58,11 71,7 82,10 C80,22 68,29 55,24 Z\" fill=\"#0b6e5c\"/><path d=\"M60,21 C65,16 70,13.5 76,12.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,55 C20,45 24,38 31,35.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "muffin": {"box": [3.4, 2.9, 93.2, 96.2], "svg": "<path d=\"M20,56 C6,54 6,36 20,34 C20,18 38,9 50,9 C62,9 80,18 80,34 C94,36 94,54 80,56 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19,55 L81,55 L72.5,89 Q71.4,93 67,93 L33,93 Q28.6,93 27.5,89 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,56 C6,54 6,36 20,34 C20,18 38,9 50,9 C62,9 80,18 80,34 C94,36 94,54 80,56 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19,55 L81,55 L72.5,89 Q71.4,93 67,93 L33,93 Q28.6,93 27.5,89 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19,55 L81,55 L72.5,89 Q71.4,93 67,93 L33,93 Q28.6,93 27.5,89 Z\" fill=\"#8242b7\"/><path d=\"M29.5,58 L35.5,90.5\" fill=\"none\" stroke=\"#d7b3ff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M43.2,58 L45.2,90.5\" fill=\"none\" stroke=\"#d7b3ff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M56.8,58 L54.8,90.5\" fill=\"none\" stroke=\"#d7b3ff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M70.5,58 L64.5,90.5\" fill=\"none\" stroke=\"#d7b3ff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,56 C6,54 6,36 20,34 C20,18 38,9 50,9 C62,9 80,18 80,34 C94,36 94,54 80,56 Z\" fill=\"#d7b3ff\"/><path d=\"M21,55 L79,55\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"2.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"34\" cy=\"40\" r=\"5.2\" fill=\"#8242b7\"/><circle cx=\"52\" cy=\"27\" r=\"5.2\" fill=\"#8242b7\"/><circle cx=\"68\" cy=\"41\" r=\"5.2\" fill=\"#8242b7\"/><circle cx=\"50\" cy=\"46\" r=\"5.2\" fill=\"#8242b7\"/><path d=\"M27,30 C29,23 35,18 42,16.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "receipt": {"box": [9.9, 18.9, 74.2, 80.2], "svg": "<path d=\"M16,25 L78,25 L78,93 L70.25,87 L62.5,93 L54.75,87 L47,93 L39.25,87 L31.5,93 L23.75,87 L16,93 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M16,25 L78,25 L78,93 L70.25,87 L62.5,93 L54.75,87 L47,93 L39.25,87 L31.5,93 L23.75,87 L16,93 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M16,25 L78,25 L78,93 L70.25,87 L62.5,93 L54.75,87 L47,93 L39.25,87 L31.5,93 L23.75,87 L16,93 Z\" fill=\"#ffffff\"/><path d=\"M24,33 L45,33\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M63,33 L70,33\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24,41.5 L39,41.5\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M63,41.5 L70,41.5\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M23,50 L71,50\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "envelope": {"box": [8.9, 44.9, 82.2, 54.2], "svg": "<path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#ffffff\"/><path d=\"M17.5,90.5 L41,71 M82.5,90.5 L59,71\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M16,53 L50,76 L84,53 Z\" fill=\"#ffffff\" stroke=\"#717b86\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M59.2,75.0 L59.8,79.1 L56.5,81.5 L54.1,84.8 L50.0,84.2 L45.9,84.8 L43.5,81.5 L40.2,79.1 L40.8,75.0 L40.2,70.9 L43.5,68.5 L45.9,65.2 L50.0,65.8 L54.1,65.2 L56.5,68.5 L59.8,70.9 Z\" fill=\"#9b3a2f\" stroke=\"#9b3a2f\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><path d=\"M45.8,70.8 L54.2,79.2 M54.2,70.8 L45.8,79.2\" fill=\"none\" stroke=\"#e7b9b1\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>"}, "envelope_open": {"box": [8.9, 11.9, 82.2, 87.2], "svg": "<path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,53 L50,18 L85,53 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,53 L50,18 L85,53 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,53 L50,18 L85,53 Z\" fill=\"#ffffff\" stroke=\"#717b86\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#4a545e\"/><path d=\"M29,35 L71,35 C72.66,35 74,36.34 74,38 L74,70 C74,71.66 72.66,73 71,73 L29,73 C27.34,73 26,71.66 26,70 L26,38 C26,36.34 27.34,35 29,35 Z\" fill=\"#ffffff\" stroke=\"#717b86\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,43 L46,43\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60,43 L66,43\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,51 L46,51\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60,51 L66,51\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,59 L46,59\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60,59 L66,59\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,57 L50,76 L85,57 L85,88 Q85,93 80,93 L20,93 Q15,93 15,88 Z\" fill=\"#ffffff\"/><path d=\"M15.5,57.3 L50,76 L84.5,57.3\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "anna": {"box": [11.5, 5.5, 192.5, 337], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#8e5400\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"14\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"14\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#b42a5e\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#b42a5e\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#ec4b7c\"/><path d=\"M72,112 C62,112 56,120 54,132 L34,246 C42,249 52,251.5 62,252.5 L76,112 Z\" fill=\"#b42a5e\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#ffffff\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#8e5400\"/><circle cx=\"94\" cy=\"70\" r=\"4.6\" fill=\"#15191e\"/><circle cx=\"116\" cy=\"70\" r=\"4.6\" fill=\"#15191e\"/><path d=\"M97,87 C101,93 110,93 114,87\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.6\"/><circle cx=\"84\" cy=\"84\" r=\"6\" fill=\"#ec4b7c\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M98,134 C106,152 114,164 122,172\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M98,134 C106,152 114,164 122,172\" fill=\"none\" stroke=\"#ec4b7c\" stroke-width=\"20\"/></g>"}, "marco": {"box": [32.4, 5.5, 171.6, 337], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"37\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"29\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#4a545e\"/><path d=\"M46,218 L66,218 L66,322 L50,322 Z\" fill=\"#15191e\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#15191e\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#15191e\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#34dbb9\"/><path d=\"M66,112 C54,112 48,122 48,136 L46,222 L66,222 L74,112 Z\" fill=\"#0b6e5c\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#ffffff\"/><path d=\"M58,86 C62,106 78,112 92,111 C112,110 124,100 128,82 C120,84 112,80 105,79 C94,79 84,86 70,84 Z\" fill=\"#15191e\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#15191e\"/><circle cx=\"94\" cy=\"66\" r=\"4.6\" fill=\"#15191e\"/><circle cx=\"116\" cy=\"66\" r=\"4.6\" fill=\"#15191e\"/><path d=\"M98,90 C102,95 110,95 114,90\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.6\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#34dbb9\" stroke-width=\"20\"/></g>"}, "lea": {"box": [12.5, -9.1, 191.5, 351.6], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"37\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"29\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#4a545e\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#4a545e\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#4a545e\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#4a545e\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#4a545e\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#4a545e\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#4a545e\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#4a545e\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#4a545e\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#4a545e\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#4a545e\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#4a545e\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#4a545e\" stroke-width=\"14\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#4a545e\" stroke-width=\"14\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#8e5400\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#8e5400\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#ffffff\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#8e5400\"/><path d=\"M50,184 L122,184 L142,262 L66,262 L74,184 Z\" fill=\"#efad32\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#efad32\"/><path d=\"M68,112 C56,112 51,122 51,134 L50,190 L68,190 L76,112 Z\" fill=\"#8e5400\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#ffffff\"/><path d=\"M77,40 C77,48.28 70.28,55 62,55 C53.72,55 47,48.28 47,40 C47,31.72 53.72,25 62,25 C70.28,25 77,31.72 77,40 Z\" fill=\"#4a545e\"/><path d=\"M99,32 C99,40.28 92.28,47 84,47 C75.72,47 69,40.28 69,32 C69,23.72 75.72,17 84,17 C92.28,17 99,23.72 99,32 Z\" fill=\"#4a545e\"/><path d=\"M121,36 C121,44.28 114.28,51 106,51 C97.72,51 91,44.28 91,36 C91,27.72 97.72,21 106,21 C114.28,21 121,27.72 121,36 Z\" fill=\"#4a545e\"/><path d=\"M137,48 C137,56.28 130.28,63 122,63 C113.72,63 107,56.28 107,48 C107,39.72 113.72,33 122,33 C130.28,33 137,39.72 137,48 Z\" fill=\"#4a545e\"/><path d=\"M65,58 C65,66.28 58.28,73 50,73 C41.72,73 35,66.28 35,58 C35,49.72 41.72,43 50,43 C58.28,43 65,49.72 65,58 Z\" fill=\"#4a545e\"/><circle cx=\"94\" cy=\"72\" r=\"10.5\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><circle cx=\"118\" cy=\"72\" r=\"10.5\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><path d=\"M104.5,72 L107.5,72\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><circle cx=\"95\" cy=\"72\" r=\"4.2\" fill=\"#15191e\"/><circle cx=\"118\" cy=\"72\" r=\"4.2\" fill=\"#15191e\"/><circle cx=\"80\" cy=\"90\" r=\"6\" fill=\"#ec4b7c\"/><path d=\"M97,93 C101,99 110,99 114,93\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.6\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#efad32\" stroke-width=\"20\"/></g>"}, "cart": {"box": [167, 159, 315.5, 188.5], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"25\"/><path d=\"M279,322 C279,331.39 271.39,339 262,339 C252.61,339 245,331.39 245,322 C245,312.61 252.61,305 262,305 C271.39,305 279,312.61 279,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M431,322 C431,331.39 423.39,339 414,339 C404.61,339 397,331.39 397,322 C397,312.61 404.61,305 414,305 C423.39,305 431,312.61 431,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"18\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"17\"/><path d=\"M279,322 C279,331.39 271.39,339 262,339 C252.61,339 245,331.39 245,322 C245,312.61 252.61,305 262,305 C271.39,305 279,312.61 279,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M431,322 C431,331.39 423.39,339 414,339 C404.61,339 397,331.39 397,322 C397,312.61 404.61,305 414,305 C423.39,305 431,312.61 431,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"#ffffff\"/><path d=\"M262,196 L272,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M314,196 L317,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M366,196 L363,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M418,196 L408,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M219,232 L458,232\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"8\"/><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"9\"/><circle cx=\"262\" cy=\"322\" r=\"14\" fill=\"#4a545e\" stroke=\"#15191e\" stroke-width=\"6\"/><circle cx=\"414\" cy=\"322\" r=\"14\" fill=\"#4a545e\" stroke=\"#15191e\" stroke-width=\"6\"/><path d=\"M180,172 L200,172\" fill=\"none\" stroke=\"#ec4b7c\" stroke-width=\"9\"/></g>"}, "grasshopper": {"box": [-30, -61, 60, 61], "svg": "<path d=\"M-2,-17 L3,-24 L-29,-47 L-38,-45 L-35,-39 Z\" fill=\"#4b7a1c\"/><line x1=\"-35\" y1=\"-43\" x2=\"-50\" y2=\"-1\" stroke=\"#222222\" stroke-width=\"3.4\" stroke-linecap=\"round\"/><line x1=\"-50\" y1=\"-1\" x2=\"-58\" y2=\"-1\" stroke=\"#222222\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"5\" y1=\"-14\" x2=\"0\" y2=\"-6\" stroke=\"#222222\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><line x1=\"0\" y1=\"-6\" x2=\"6\" y2=\"-1.4\" stroke=\"#222222\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><line x1=\"18\" y1=\"-15\" x2=\"22\" y2=\"-7\" stroke=\"#222222\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><line x1=\"22\" y1=\"-7\" x2=\"28\" y2=\"-1.4\" stroke=\"#222222\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><path d=\"M-48,-17 L-38,-23 L-22,-28 L-4,-31 L14,-33 L20,-32 L20,-16 L4,-13 L-16,-12 L-34,-12 L-45,-13 Z\" fill=\"#7db33a\"/><path d=\"M14,-31 L-10,-30 L-36,-24 L-47,-18 L-34,-21 L-10,-26 L14,-27 Z\" fill=\"#4b7a1c\"/><path d=\"M15,-34 L24,-38 L33,-35 L37,-27 L35,-19 L27,-13 L18,-15 Z\" fill=\"#7db33a\"/><line x1=\"31\" y1=\"-35\" x2=\"41\" y2=\"-49\" stroke=\"#222222\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><line x1=\"41\" y1=\"-49\" x2=\"57\" y2=\"-60\" stroke=\"#222222\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"28\" cy=\"-27\" r=\"4.4\" fill=\"#ffffff\"/><circle cx=\"29\" cy=\"-27\" r=\"2.1\" fill=\"#222222\"/>"}, "lighthouse": {"box": [-18, -120, 36, 120], "svg": "<path d=\"M-18,0 L18,0 L11,-90 L-11,-90 Z\" fill=\"#ffffff\"/><path d=\"M-18,0 L18,0 L16.6,-18 L-16.6,-18 Z\" fill=\"#d9480f\"/><path d=\"M-15.2,-36 L15.2,-36 L13.8,-54 L-13.8,-54 Z\" fill=\"#d9480f\"/><path d=\"M-12.4,-72 L12.4,-72 L11,-90 L-11,-90 Z\" fill=\"#d9480f\"/><path d=\"M-18,0 L18,0 L11,-90 L-11,-90 Z\" fill=\"none\" stroke=\"#222222\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"-15\" y=\"-94\" width=\"30\" height=\"5\" fill=\"#222222\"/><rect x=\"-9\" y=\"-108\" width=\"18\" height=\"14\" fill=\"#ffe27a\" stroke=\"#222222\" stroke-width=\"2.5\"/><path d=\"M-13,-108 L0,-120 L13,-108 Z\" fill=\"#222222\"/>"}, "school": {"box": [13.9, 2.9, 72.2, 95.2], "svg": "<path d=\"M20,52 C20,30 32,20 50,20 C68,20 80,30 80,52 L80,82 Q80,92 70,92 L30,92 Q20,92 20,82 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M41,20 C41,8 59,8 59,20\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"17.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,52 C20,30 32,20 50,20 C68,20 80,30 80,52 L80,82 Q80,92 70,92 L30,92 Q20,92 20,82 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M41,20 C41,8 59,8 59,20\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"12\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M41,20 C41,8 59,8 59,20\" fill=\"none\" stroke=\"#1f5fc0\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,52 C20,30 32,20 50,20 C68,20 80,30 80,52 L80,82 Q80,92 70,92 L30,92 Q20,92 20,82 Z\" fill=\"#5b9aed\"/><path d=\"M66,24.5 C75,29.5 80,38 80,52 L80,82 Q80,92 70,92 L62,92 Q70,90 70,80 L70,48 Q70,34 66,24.5 Z\" fill=\"#1f5fc0\"/><path d=\"M31,45 C36,37 60,37 65,45\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36,57 h24 a5,5 0 0 1 5,5 v16 a5,5 0 0 1 -5,5 h-24 a5,5 0 0 1 -5,-5 v-16 a5,5 0 0 1 5,-5 Z\" fill=\"#ffffff\"/><path d=\"M31,66 H65\" fill=\"none\" stroke=\"#5b9aed\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M48,66 v6\" fill=\"none\" stroke=\"#5b9aed\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "company": {"box": [0.9, 8.9, 98.2, 87.2], "svg": "<path d=\"M15,34 h70 a8,8 0 0 1 8,8 v40 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-40 a8,8 0 0 1 8,-8 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36,33 V25 Q36,18 43,18 H57 Q64,18 64,25 V33\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"17.7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,34 h70 a8,8 0 0 1 8,8 v40 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-40 a8,8 0 0 1 8,-8 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36,33 V25 Q36,18 43,18 H57 Q64,18 64,25 V33\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"12.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36,33 V25 Q36,18 43,18 H57 Q64,18 64,25 V33\" fill=\"none\" stroke=\"#6d3f14\" stroke-width=\"5.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,34 h70 a8,8 0 0 1 8,8 v40 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-40 a8,8 0 0 1 8,-8 Z\" fill=\"#a5672f\"/><path d=\"M81,34 H85 a8,8 0 0 1 8,8 V82 a8,8 0 0 1 -8,8 H73 a8,8 0 0 0 8,-8 Z\" fill=\"#6d3f14\"/><path d=\"M8,57 C24,64 76,64 92,57\" fill=\"none\" stroke=\"#6d3f14\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M46,54 h8 a3,3 0 0 1 3,3 v8 a3,3 0 0 1 -3,3 h-8 a3,3 0 0 1 -3,-3 v-8 a3,3 0 0 1 3,-3 Z\" fill=\"#efad32\"/><path d=\"M16,42 H40\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "seniors": {"box": [1.9, 9.9, 96.2, 80.7], "svg": "<path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#34dbb9\"/><path d=\"M8,54 H92 V64 a10,10 0 0 1 -10,10 H18 a10,10 0 0 1 -10,-10 Z\" fill=\"#0b6e5c\"/><path d=\"M17.5,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M17,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M18.9,36.5 a6.6,6.6 0 1 0 13.2,0 a6.6,6.6 0 1 0 -13.2,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M17.9,37.5 c-3.4,-2 -2,-6.4 0.8,-7 c0.6,-3.6 5,-5.2 7.6,-3.4 c3.6,-1.6 7.2,1.2 7,4 c2.4,1.6 2.2,5 0,6.4 c-0.4,-3.6 -3.4,-5.2 -7.6,-5.2 c-4.4,0 -7.2,1.8 -7.8,5.2 Z\" fill=\"#aab3bb\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20.8,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26.2,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M42,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M41.5,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M43.4,36.5 a6.6,6.6 0 1 0 13.2,0 a6.6,6.6 0 1 0 -13.2,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M42.4,37.5 c-3.4,-2 -2,-6.4 0.8,-7 c0.6,-3.6 5,-5.2 7.6,-3.4 c3.6,-1.6 7.2,1.2 7,4 c2.4,1.6 2.2,5 0,6.4 c-0.4,-3.6 -3.4,-5.2 -7.6,-5.2 c-4.4,0 -7.2,1.8 -7.8,5.2 Z\" fill=\"#aab3bb\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M45.3,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50.7,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M66.5,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M66,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M67.9,36.5 a6.6,6.6 0 1 0 13.2,0 a6.6,6.6 0 1 0 -13.2,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M66.9,37.5 c-3.4,-2 -2,-6.4 0.8,-7 c0.6,-3.6 5,-5.2 7.6,-3.4 c3.6,-1.6 7.2,1.2 7,4 c2.4,1.6 2.2,5 0,6.4 c-0.4,-3.6 -3.4,-5.2 -7.6,-5.2 c-4.4,0 -7.2,1.8 -7.8,5.2 Z\" fill=\"#aab3bb\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M69.8,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M75.2,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#4a545e\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#4a545e\"/><path d=\"M24.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z\" fill=\"#ffffff\"/><path d=\"M68.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z\" fill=\"#ffffff\"/><path d=\"M44,70 V61 a3.4,3.4 0 0 1 6.8,0\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "kindergarten": {"box": [1.9, 2.9, 96.2, 95.2], "svg": "<path d=\"M34,9 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M13,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M34,9 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M13,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M34,9 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#ec4b7c\"/><path d=\"M71,14 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -4.8,-3.4 h31 a4,4 0 0 0 4,-4 v-33.4 a5,5 0 0 1 6.8,4.8 Z\" fill=\"#b42a5e\"/><path d=\"M43,38 L50,20 L57,38 M45.5,32 H54.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M13,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#efad32\"/><path d=\"M50,56 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -4.8,-3.4 h31 a4,4 0 0 0 4,-4 v-33.4 a5,5 0 0 1 6.8,4.8 Z\" fill=\"#8e5400\"/><path d=\"M23.5,62 V80 M23.5,62 H30 a4.4,4.4 0 0 1 0,8.8 H23.5 M30,70.8 a4.6,4.6 0 0 1 0,9.2 H23.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#5b9aed\"/><path d=\"M92,56 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -4.8,-3.4 h31 a4,4 0 0 0 4,-4 v-33.4 a5,5 0 0 1 6.8,4.8 Z\" fill=\"#1f5fc0\"/><path d=\"M78,65 A9.4,9.4 0 1 0 78,77\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M29,50.5 H71 M50,50.5 V92\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"2.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "tourists": {"box": [1.9, 9.9, 96.2, 80.7], "svg": "<path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#d7b3ff\"/><path d=\"M8,54 H92 V64 a10,10 0 0 1 -10,10 H18 a10,10 0 0 1 -10,-10 Z\" fill=\"#8242b7\"/><path d=\"M17.5,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M17,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M19.1,37.5 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20.3,37 h10.4 v1.6 a2.4,2.4 0 0 1 -4.6,0.6 h-1.2 a2.4,2.4 0 0 1 -4.6,-0.6 Z\" fill=\"#15191e\"/><path d=\"M19.5,34 c0.4,-9 11.6,-9 12,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15.9,34 a9.6,2.1 0 1 0 19.2,0 a9.6,2.1 0 1 0 -19.2,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M42,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M41.5,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M43.6,37.5 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M44.8,37 h10.4 v1.6 a2.4,2.4 0 0 1 -4.6,0.6 h-1.2 a2.4,2.4 0 0 1 -4.6,-0.6 Z\" fill=\"#15191e\"/><path d=\"M44,34 c0.4,-9 11.6,-9 12,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M40.4,34 a9.6,2.1 0 1 0 19.2,0 a9.6,2.1 0 1 0 -19.2,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M66.5,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M66,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M68.1,37.5 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M69.3,37 h10.4 v1.6 a2.4,2.4 0 0 1 -4.6,0.6 h-1.2 a2.4,2.4 0 0 1 -4.6,-0.6 Z\" fill=\"#15191e\"/><path d=\"M68.5,34 c0.4,-9 11.6,-9 12,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M64.9,34 a9.6,2.1 0 1 0 19.2,0 a9.6,2.1 0 1 0 -19.2,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#4a545e\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#4a545e\"/><path d=\"M24.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z\" fill=\"#ffffff\"/><path d=\"M68.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z\" fill=\"#ffffff\"/><path d=\"M44.5,60 h11 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-11 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z\" fill=\"#ffffff\"/><path d=\"M47.1,65 a2.9,2.9 0 1 0 5.8,0 a2.9,2.9 0 1 0 -5.8,0 Z\" fill=\"#8242b7\"/><path d=\"M47,59 h6\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "chocolates": {"box": [0.9, 5.9, 98.2, 92.2], "svg": "<path d=\"M15,12 h70 a8,8 0 0 1 8,8 v64 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-64 a8,8 0 0 1 8,-8 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,12 h70 a8,8 0 0 1 8,8 v64 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-64 a8,8 0 0 1 8,-8 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,12 h70 a8,8 0 0 1 8,8 v64 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-64 a8,8 0 0 1 8,-8 Z\" fill=\"#a5672f\"/><path d=\"M82,12 H85 a8,8 0 0 1 8,8 V84 a8,8 0 0 1 -8,8 H74 a8,8 0 0 0 8,-8 Z\" fill=\"#6d3f14\"/><path d=\"M18,18 h64 a5,5 0 0 1 5,5 v20 a5,5 0 0 1 -5,5 h-64 a5,5 0 0 1 -5,-5 v-20 a5,5 0 0 1 5,-5 Z\" fill=\"#4a2a0c\"/><path d=\"M16.5,33 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 Z\" fill=\"#c98b52\"/><path d=\"M19.5,36 l4,-6 l4,6.5 l4,-6.5 l3.6,4.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M44,23 h12 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-12 a4,4 0 0 1 -4,-4 v-12 a4,4 0 0 1 4,-4 Z\" fill=\"#f6ead8\"/><path d=\"M45.8,33 a4.2,4.2 0 1 0 8.4,0 a4.2,4.2 0 1 0 -8.4,0 Z\" fill=\"#8e5400\"/><path d=\"M62.5,33 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 Z\" fill=\"#efad32\"/><path d=\"M66,29 L78,40 M71,25.5 L81.5,35\" fill=\"none\" stroke=\"#8e5400\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M7,65 h86 v11 h-86 Z\" fill=\"#efad32\"/>"}, "museum": {"box": [-0.1, 2.4, 100.2, 95], "svg": "<path d=\"M50,9 L93,33 H7 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M11,33 h78 a1,1 0 0 1 1,1 v7 a1,1 0 0 1 -1,1 h-78 a1,1 0 0 1 -1,-1 v-7 a1,1 0 0 1 1,-1 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M14,42 H86 V81 H14 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M8,81 h84 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-84 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,9 L93,33 H7 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M11,33 h78 a1,1 0 0 1 1,1 v7 a1,1 0 0 1 -1,1 h-78 a1,1 0 0 1 -1,-1 v-7 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M14,42 H86 V81 H14 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M8,81 h84 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-84 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M14,42 H86 V81 H14 Z\" fill=\"#e9edf0\"/><path d=\"M45,53 h10 a1,1 0 0 1 1,1 v26 a1,1 0 0 1 -1,1 h-10 a1,1 0 0 1 -1,-1 v-26 a1,1 0 0 1 1,-1 Z\" fill=\"#a5672f\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M16,42 h7 a1,1 0 0 1 1,1 v37 a1,1 0 0 1 -1,1 h-7 a1,1 0 0 1 -1,-1 v-37 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,42 h7 a1,1 0 0 1 1,1 v37 a1,1 0 0 1 -1,1 h-7 a1,1 0 0 1 -1,-1 v-37 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60,42 h7 a1,1 0 0 1 1,1 v37 a1,1 0 0 1 -1,1 h-7 a1,1 0 0 1 -1,-1 v-37 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M77,42 h7 a1,1 0 0 1 1,1 v37 a1,1 0 0 1 -1,1 h-7 a1,1 0 0 1 -1,-1 v-37 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,9 L93,33 H7 Z\" fill=\"#f6ead8\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M41.5,18.5 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M48.1,18.5 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M54.7,18.5 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M41.5,24.1 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M48.1,24.1 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M54.7,24.1 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M11,33 h78 a1,1 0 0 1 1,1 v7 a1,1 0 0 1 -1,1 h-78 a1,1 0 0 1 -1,-1 v-7 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M8,81 h84 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-84 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}};
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const INK = '#222222', GREY = '#66707a', PALE = '#b4bcc4', HAIR = '#dfe3e7', LIT = '#ffe27a', HOT = '#e8590c', WHITE = '#ffffff';
+const ROLES = {
+  theta: { f: '#fbe2b0', c: '#c98a0a', t: '#8e5400' },
+  data: { f: '#d5e5fb', c: '#3a78d6', t: '#1f5fc0' },
+  yhat: { f: '#c8f3e8', c: '#169a83', t: '#0b6e5c' },
+  loss: { f: '#fbd2de', c: '#d63f6f', t: '#b42a5e' },
+  valid: { f: '#e4ebb5', c: '#7f8d17', t: '#5f6a0c' },
+  test: { f: '#e7daf8', c: '#8557c9', t: '#6438a8' },
+  calc: { f: '#e9edf0', c: '#66707a', t: '#222222' },
+  plain: { f: '#ffffff', c: '#222222', t: '#222222' },
+};
+const role = r => { const q = ROLES[r || 'plain']; if (!q) throw new Error('no role ' + r); return q; };
+const SYMBOLS = {
+  theta: ['\u03b8', 'theta'], y: ['y', 'data'], x: ['x', 'data'], X: ['X', 'data'], yhat: ['\u0177', 'yhat'],
+  L: ['L', 'loss'], R: ['R', 'loss'], l: ['l', 'loss'], eps: ['\u03b5', null], alpha: ['\u03b1', null], nabla: ['\u2207', null], pi: ['\u03c0', null],
+  W: ['W', 'theta'], b: ['b', 'theta'], H: ['H', 'calc'],
+  u: ['u', 'theta'], U: ['U', 'theta'], p: ['p', 'yhat'], n: ['n', null], m: ['m', null], k: ['k', null], i: ['i', null], j: ['j', null],
+};
+const FONT = { sans: '"Helvetica Neue", Helvetica, Arial, sans-serif', serif: '"Times New Roman", Times, serif', mono: 'Menlo, Consolas, monospace' };
+
+let G = null, LAYER = null, SCREEN = null, STILL = false;
+const E = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); (p || G).appendChild(e); return e; };
+const group = (a, fn) => { const g = G; G = E('g', a, g); fn(); G = g; };
+const fade = (op, fn) => group({ opacity: op }, fn);
+const at = (x, y, s, fn) => group({ transform: `translate(${x},${y}) scale(${s})` }, fn);
+const range = n => Array.from({ length: n }, (_, i) => i);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (v, d = 2) => { if (typeof v !== 'number') return String(v); if (Math.abs(v) >= 1e7) return v.toExponential(1).replace(/-/g, '\u2212'); const r = Number((v + Math.sign(v) * 1e-9).toFixed(d)); return (Object.is(r, -0) ? 0 : r).toLocaleString('en-US', { maximumFractionDigits: d }).replace(/-/g, '\u2212'); };
+
+function runsOf(str, o) {
+  const out = [], base = { font: o.m ? 'serif' : 'sans', b: !!o.b, i: false, c: o.c || INK, k: 1, up: 0 };
+  let last = base;
+  const push = (t, p) => { if (t === '') return; const r = Object.assign({}, base, p, { t }); out.push(r); if (!r.up) last = r; };
+  const plain = t => o.m ? t.replace(/-/g, '\u2212').replace(/ x /g, ' \u00d7 ') : t.replace(/(^|[\s(=,])-(?=\d)/g, '$1\u2212').replace(/(\d) x (?=\d)/g, '$1 \u00d7 ');
+  const re = /`([^`]*)`|\*\*([^*]+)\*\*|@([A-Za-z]+)|([_^])(?:\{([^}]*)\}|([A-Za-z0-9*]))|([^`*@_^]+|[\s\S])/g;
+  for (let q; (q = re.exec(str));) {
+    if (q[1] != null) push(q[1], { font: 'mono', k: .9 });
+    else if (q[2] != null) push(plain(q[2]), { b: true });
+    else if (q[3] != null) { const s = SYMBOLS[q[3]]; if (!s) throw new Error('no symbol @' + q[3]); push(s[0], { font: 'serif', i: s[0] !== '\u2207', k: o.m ? 1 : 1.12, c: o.c || (s[1] ? ROLES[s[1]].t : INK) }); }
+    else if (q[4]) push(plain(q[5] != null ? q[5] : q[6]), { font: last.font, i: false, k: last.k * .68, up: q[4] === '^' ? .38 : -.24, c: last.c, b: last.b });
+    else push(plain(q[7]), {});
+  }
+  return out;
+}
+const pen = document.createElement('canvas').getContext('2d');
+const wide = (r, s) => { pen.font = `${r.i ? 'italic ' : ''}${r.b ? 700 : 400} ${s * r.k}px ${FONT[r.font]}`; return pen.measureText(r.t).width; };
+function layout(str, s, o) {
+  const atoms = [], max = o.w || 1e9;
+  let word = null;
+  for (const r of runsOf(String(str), o)) for (const t of r.t.split(/(\n| +)/)) {
+    if (t === '') continue;
+    const gap = t === '\n' ? 'line' : /^ +$/.test(t) ? 'space' : '', q = Object.assign({}, r, { t }), w = gap === 'line' ? 0 : wide(q, s);
+    if (gap) { atoms.push({ gap, runs: [q], w }); word = null; } else { if (!word) atoms.push(word = { gap: '', runs: [], w: 0 }); word.runs.push(q); word.w += w; }
+  }
+  const lines = [{ runs: [], w: 0 }];
+  let held = null;
+  for (const a of atoms) {
+    let ln = lines[lines.length - 1];
+    if (a.gap === 'line') { lines.push({ runs: [], w: 0 }); held = null; continue; }
+    if (a.gap) { held = a; continue; }
+    if (ln.runs.length && ln.w + (held ? held.w : 0) + a.w > max) { lines.push(ln = { runs: [], w: 0 }); held = null; }
+    for (const q of held && ln.runs.length ? [held, a] : [a]) { ln.runs.push(...q.runs); ln.w += q.w; }
+    held = null;
+  }
+  return lines;
+}
+const width = (str, s = 22, o = {}) => Math.max(...layout(str, s, o).map(l => l.w));
+function T(x, y, str, o = {}) {
+  const s = o.s || 22, lh = (o.lh || 1.28) * s, lines = layout(str, s, o), w = Math.max(...lines.map(l => l.w));
+  const e = E('text', { class: 't', 'data-s': s, transform: o.turn ? `rotate(${o.turn} ${x} ${y})` : null });
+  lines.forEach((ln, i) => {
+    let px = x - (o.a === 'middle' ? ln.w / 2 : o.a === 'end' ? ln.w : 0);
+    ln.runs.forEach(r => {
+      const t = E('tspan', { x: px.toFixed(2), y: (y + i * lh - r.up * s).toFixed(2), 'font-family': FONT[r.font], 'font-size': (s * r.k).toFixed(2), 'font-weight': r.b ? 700 : 400, 'font-style': r.i ? 'italic' : 'normal', fill: r.c }, e);
+      t.textContent = r.t; px += wide(r, s);
+    });
+  });
+  return { x: x - (o.a === 'middle' ? w / 2 : o.a === 'end' ? w : 0), y: y - s, w, h: (lines.length - 1) * lh + 1.25 * s };
+}
+const F = (x, y, str, o = {}) => T(x, y, str, Object.assign({ s: 40, m: true }, o));   // a formula
+const link = (x, y, str, url, o = {}) => { const g = G; G = E('a', { href: url, target: '_blank', rel: 'noopener', 'text-decoration': 'underline' }, g); const b = T(x, y, str, Object.assign({ c: '#1f5fc0' }, o)); G = g; return b; };
+const say = str => T(40, 92, str, { s: 23, w: 1200 });                                 // the sentence under the title
+function chip(x, y, str, to, o = {}) {
+  const s = o.s || 22, w = width(str, s) + 78, h = 2 * s, left = o.a === 'end' ? x - w : x, m = y + h / 2, g = G;
+  G = E('a', { href: to, class: 'chip' }, g);
+  box(left, y, w, h, { r: h / 2 }); T(left + (o.back ? 58 : 20), m + s * .36, str, { s });
+  arrow(o.back ? [[left + 46, m], [left + 18, m]] : [[left + w - 46, m], [left + w - 18, m]], { w: 2.5 });
+  G = g; return { x: left, y, w, h };
+}
+function note(x, y, w, str, o = {}) {
+  const s = o.s || 20, lines = layout(str, s, { w: w - 24 }), h = lines.length * s * 1.28 + 18, cx = x + w / 2, cy = y + h / 2;
+  if (o.to) {
+    const [tx, ty] = o.to, inX = tx > x && tx < x + w, inY = ty > y && ty < y + h;
+    const px = inX ? tx : tx < x ? x : x + w, py = inX ? (ty < y ? y : y + h) : inY ? ty : cy;
+    line(px, py, tx, ty, { w: 1.5 }); E('circle', { cx: tx, cy: ty, r: 3.5, fill: INK });
+  }
+  box(x, y, w, h, { r: 4, w: 1.5 });
+  T(x + 12, y + 9 + s * .95, str, { s, w: w - 24 });
+  return { x, y, w, h };
+}
+
+const box = (x, y, w, h, o = {}) => E('rect', { x, y, width: Math.max(0, w), height: Math.max(0, h), rx: o.r == null ? 3 : o.r, fill: o.f || (o.role ? role(o.role).f : WHITE), stroke: o.c || (o.role ? role(o.role).c : INK), 'stroke-width': o.w == null ? 2 : o.w, 'stroke-dasharray': o.d });
+const line = (x1, y1, x2, y2, o = {}) => E('line', { x1, y1, x2, y2, stroke: o.c || INK, 'stroke-width': o.w || 2, 'stroke-dasharray': o.d, 'stroke-linecap': 'round' });
+const path = (d, o = {}) => E('path', { d: typeof d === 'string' ? d : 'M' + d.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L') + (o.z ? ' Z' : ''), fill: o.f || 'none', stroke: o.c || INK, 'stroke-width': o.w == null ? 2.5 : o.w, 'stroke-dasharray': o.d, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+const dot = (x, y, o = {}) => E('circle', { cx: x, cy: y, r: o.r || 8, fill: o.f || (o.role ? role(o.role).c : INK), stroke: o.c || WHITE, 'stroke-width': o.w == null ? 2 : o.w });
+const ring = (x, y, w, h, o = {}) => box(x - 5, y - 5, w + 10, h + 10, { f: 'none', c: o.c || HOT, w: 4, r: 8 });
+function arrow(p, o = {}) {
+  const c = o.c || INK, w = o.w || 2.5, h = o.h || 6 + 3 * w, [x2, y2] = p[p.length - 1], [x1, y1] = p[p.length - 2], a = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
+  const k = Math.min(h * .8, len * .9), q = p.slice(0, -1).concat([[x2 - k * Math.cos(a), y2 - k * Math.sin(a)]]);
+  path(q, { c, w, d: o.d });
+  E('path', { d: `M${x2},${y2} L${x2 - h * Math.cos(a - .42)},${y2 - h * Math.sin(a - .42)} L${x2 - h * Math.cos(a + .42)},${y2 - h * Math.sin(a + .42)} Z`, fill: c });
+}
+const fly = (x1, y1, x2, y2) => arrow([[x1, y1], [x2, y2]], { c: HOT, w: 3, d: '9 6' });          // a number that goes there
+function span(x1, x2, y, str, o = {}) {
+  const c = o.c || INK, s = o.s || 22; line(x1, y, x2, y, { c }); line(x1, y - 7, x1, y + 7, { c }); line(x2, y - 7, x2, y + 7, { c });
+  if (str) T((x1 + x2) / 2, o.above ? y - 12 : y + s + 6, str, { s, a: 'middle', c: o.tc, m: o.m });
+}
+function rise(y1, y2, x, str, o = {}) {
+  const c = o.c || INK, s = o.s || 22; line(x, y1, x, y2, { c }); line(x - 7, y1, x + 7, y1, { c }); line(x - 7, y2, x + 7, y2, { c });
+  if (str) T(o.left ? x - 14 : x + 14, (y1 + y2) / 2 + s * .35, str, { s, a: o.left ? 'end' : 'start', c: o.tc, m: o.m });
+}
+
+function cell(x, y, w, h, v, o = {}) {
+  const r = role(o.role || 'plain');
+  box(x, y, w, h, { f: o.f || (o.pale ? WHITE : r.f), c: o.pale ? PALE : r.c, w: 1.8, d: o.d });
+  const str = typeof v === 'number' ? num(v, o.dp == null ? 2 : o.dp) : v == null ? '' : String(v);
+  let s = o.s || Math.min(24, h * .52);
+  while (str && s > 11 && width(str, s, { b: true, m: o.m }) > w - 6) s -= 1;
+  if (str) T(x + w / 2, y + h / 2 + s * .36, str, { s, a: 'middle', b: o.b !== false, m: o.m, c: o.pale ? PALE : o.c || r.t });
+  if (o.ring) ring(x, y, w, h);
+}
+function grid(x, y, rows, o = {}) {
+  const cw = o.cw || 52, ch = o.ch || 40, gap = o.gap == null ? 0 : o.gap, n = rows[0].length, m = rows.length;
+  const X = j => x + j * (cw + gap), Y = i => y + i * (ch + gap), w = n * cw + (n - 1) * gap, h = m * ch + (m - 1) * gap;
+  rows.forEach((r, i) => r.forEach((v, j) => cell(X(j), Y(i), cw, ch, v, { role: typeof o.role === 'function' ? o.role(i, j) : o.role, s: o.s, pale: typeof o.pale === 'function' ? o.pale(i, j) : o.pale, dp: o.dp, b: o.b, d: o.d, ...(o.lit && o.lit(i, j) ? { f: LIT, c: INK } : {}) })));
+  if (o.ring) rows.forEach((r, i) => r.forEach((v, j) => { if (o.ring(i, j)) ring(X(j) + 3, Y(i) + 3, cw - 6, ch - 6); }));
+  if (o.name) {
+    const s = o.ns || 26, k = { s, m: true, c: o.nc };
+    if (o.side === 'left') T(x - 14, y + h / 2 + s * .35, o.name, Object.assign(k, { a: 'end' }));
+    else if (o.side === 'right') T(x + w + 14, y + h / 2 + s * .35, o.name, k);
+    else if (o.side === 'bottom') T(x + w / 2, y + h + s + 4, o.name, Object.assign(k, { a: 'middle' }));
+    else T(x + w / 2, y - 12, o.name, Object.assign(k, { a: 'middle' }));
+  }
+  return { x, y, w, h, cx: j => X(j) + cw / 2, cy: i => Y(i) + ch / 2, right: x + w, bottom: y + h };
+}
+const row = (x, y, v, o = {}) => grid(x, y, [v], o);
+const col = (x, y, v, o = {}) => grid(x, y, v.map(q => [q]), o);
+function block(x, y, w, h, o = {}) {
+  const r = role(o.role); box(x, y, w, h, { role: o.role, d: o.d });
+  range(Math.max(0, (o.rows || 1) - 1)).forEach(i => line(x, y + (i + 1) * h / o.rows, x + w, y + (i + 1) * h / o.rows, { c: r.c, w: .6 }));
+  range(Math.max(0, (o.cols || 1) - 1)).forEach(j => line(x + (j + 1) * w / o.cols, y, x + (j + 1) * w / o.cols, y + h, { c: r.c, w: .6 }));
+  if (o.name) T(x + w / 2, o.under ? y + h + 28 : y - 12, o.name, { s: o.ns || 24, a: 'middle', m: !o.code, c: r.t });
+  if (o.across) span(x, x + w, y - (o.name && !o.under ? 48 : 18), o.across, { above: true, s: 18 });
+  if (o.down) { line(x - 16, y, x - 16, y + h); line(x - 22, y, x - 10, y); line(x - 22, y + h, x - 10, y + h); T(x - 26, y + h / 2, o.down, { s: 18, a: 'middle', turn: -90 }); }
+  return { x, y, w, h, right: x + w, bottom: y + h };
+}
+function table(x, y, heads, rows, o = {}) {
+  const n = heads.length, cw = Array.isArray(o.cw) ? o.cw : range(n).map(() => o.cw || 130), ch = o.ch || 42, X = j => x + cw.slice(0, j).reduce((a, b) => a + b, 0);
+  heads.forEach((h, j) => T(X(j) + cw[j] / 2, y + 24, h, { s: o.hs || 20, a: 'middle', m: o.m, c: o.roles ? role(o.roles[j]).t : INK }));
+  rows.forEach((r, i) => { if (o.upto != null && i >= o.upto) return; r.forEach((v, j) => cell(X(j), y + 36 + i * ch, cw[j], ch, v, { role: o.roles && o.roles[j], s: o.s || 22, dp: o.dp })); if (o.lit === i) ring(x + 4, y + 40 + i * ch, X(n) - x - 8, ch - 8); });
+  return { x, y, w: X(n) - x, h: 36 + rows.length * ch, cy: i => y + 36 + (i + .5) * ch, right: X(n) };
+}
+
+function method(o) {
+  const n = o.steps.length, h = o.h || 62, gap = o.gap == null ? 26 : o.gap, Y = i => o.y + (i - 1) * (h + gap), up = o.upto == null ? n : o.upto, back = o.back || 2;
+  o.steps.forEach((t, k) => {
+    const i = k + 1; if (i > up) return;
+    if (i > 1) arrow([[o.x + o.w / 2, Y(i) - gap + 1], [o.x + o.w / 2, Y(i) - 2]], { w: 2 });
+    const lit = Array.isArray(o.lit) ? o.lit.includes(i) : o.lit === i;
+    box(o.x, Y(i), o.w, h, { f: lit ? LIT : WHITE, r: 6, c: o.pale ? PALE : INK });
+    T(o.x + 16, Y(i) + h / 2 + 9, String(i), { s: 24, b: true, c: o.pale ? GREY : INK });
+    const m = Array.isArray(o.m) ? o.m[k] : o.m, s = m ? (o.s || 20) * 1.3 : o.s || 20, lines = layout(t, s, { w: o.w - 66, m }).length;
+    T(o.x + 48, Y(i) + h / 2 + s * .35 - (lines - 1) * s * .64, t, { s, w: o.w - 66, m });
+  });
+  if (o.loop && up === n) { const x = o.x + o.w, a = Y(n) + h / 2, b = Y(back) + h / 2; arrow([[x + 2, a], [x + 34, a], [x + 34, b], [x + 3, b]], { w: 2 }); }
+  return { x: o.x, right: o.x + o.w, cy: i => Y(i) + h / 2, top: i => Y(i), bottom: Y(n) + h };
+}
+
+function plot(o) {
+  const X = v => o.x + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, Y = v => o.y + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h, s = o.s || 18;
+  box(o.x, o.y, o.w, o.h, { f: o.f || '#fafbfc', c: 'none', w: 0 });
+  if (!o.bare) { line(o.x, o.y + o.h, o.x + o.w, o.y + o.h); line(o.x, o.y, o.x, o.y + o.h); }
+  (o.xt || []).forEach(v => { line(X(v), o.y + o.h, X(v), o.y + o.h + 6); T(X(v), o.y + o.h + 8 + s, o.xf ? o.xf(v) : num(v), { s, a: 'middle' }); });
+  (o.yt || []).forEach(v => { line(o.x - 6, Y(v), o.x, Y(v)); T(o.x - 11, Y(v) + s * .35, o.yf ? o.yf(v) : num(v), { s, a: 'end' }); });
+  if (o.xl) T(o.x + o.w / 2, o.y + o.h + 2 * s + 18, o.xl, { s: s + 1, a: 'middle' });
+  if (o.yl) T(o.x - 6, o.y - 14, o.yl, { s: s + 1 });
+  const P = {
+    x: X, y: Y,
+    curve(f, q = {}) { const p = typeof f === 'function' ? range(q.n || 161).map(i => { const v = o.xr[0] + i / ((q.n || 161) - 1) * (o.xr[1] - o.xr[0]); return [v, f(v)]; }).filter(v => v[1] >= o.yr[0] && v[1] <= o.yr[1]) : f; path(p.map(v => [X(v[0]), Y(v[1])]), { c: q.c || (q.role ? role(q.role).c : INK), w: q.w || 3, d: q.d }); },
+    dot(a, b, q = {}) { dot(X(a), Y(b), q); },
+    tri(a, b, a2, b2, q = {}) { hop(X(a), Y(b), X(a2), Y(b2), q); },
+    v(a, q = {}) { line(X(a), q.to == null ? o.y : Y(q.to), X(a), o.y + o.h, Object.assign({ d: '4 5', c: GREY, w: 1.5 }, q)); },
+    hz(b, q = {}) { line(o.x, Y(b), q.to == null ? o.x + o.w : X(q.to), Y(b), Object.assign({ d: '4 5', c: GREY, w: 1.5 }, q)); },
+  };
+  return P;
+}
+function hop(x1, y1, x2, y2, o = {}) {
+  const s = o.s || 20, down = y2 > y1;
+  path([[x1, y1], [x2, y1], [x2, y2]], { f: LIT, c: 'none', w: 0, z: true });
+  if (o.slant !== false) line(x1, y1, x2, y2, { w: 2, c: GREY });
+  if (Math.abs(x2 - x1) > 1) line(x1, y1, x2, y1, { w: 3.5 });
+  if (Math.abs(y2 - y1) > 1) line(x2, y1, x2, y2, { w: 3.5, c: HOT });
+  if (o.across) T((x1 + x2) / 2, down ? y1 - 12 : y1 + s + 8, o.across, { s, a: 'middle' });
+  if (o.change) T(x2 + (o.right === false ? -12 : 12), (y1 + y2) / 2 + s * .35, o.change, { s, a: o.right === false ? 'end' : 'start', c: '#b84300' });
+}
+
+function icon(name, x, y, h, o = {}) {
+  const d = ICONS[name]; if (!d) throw new Error('no icon ' + name);
+  const [bx, by, bw, bh] = d.box, k = h / bh;
+  const g = E('g', { class: 'icon', transform: `translate(${x},${y}) rotate(${o.turn || 0}) scale(${o.face === -1 ? -k : k},${k}) translate(${-(bx + bw / 2)},${-(by + bh)})`, opacity: o.op });
+  g.innerHTML = d.svg; return g;
+}
+const hopper = (x, y, h = 46, o = {}) => icon('grasshopper', x, y, h, o);                          // its feet at (x, y)
+const cross = (x, y, r = 11, o = {}) => { line(x - r, y - r, x + r, y + r, { w: 5, c: o.c || HOT }); line(x - r, y + r, x + r, y - r, { w: 5, c: o.c || HOT }); };
+
+const person = (x, y, h, o = {}) => { const c = o.c || GREY, r = h * .15; E('circle', { cx: x, cy: y - h + r, r, fill: c }); path(`M${x - h * .22},${y} V${y - h * .42} A${h * .22},${h * .22} 0 0 1 ${x + h * .22},${y - h * .42} V${y} Z`, { f: c, c: 'none', w: 0 }); };
+function die(x, y, a = 54, n = 5) {
+  box(x - a / 2, y - a / 2, a, a, { r: a * .18, w: 3 });
+  const d = a * .27, p = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [0, 0], [-1, 1], [1, -1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] }[n];
+  p.forEach(([i, j]) => E('circle', { cx: x + i * d, cy: y + j * d, r: a * .085, fill: INK }));
+}
+function code(x, y, w, text, o = {}) {
+  const lines = text.replace(/\n+$/, '').split('\n'), nums = o.nums !== false, left = nums ? 44 : 14, long = Math.max(...lines.map(l => l.length)), s = Math.min(o.s || 18, (w - left - 14) / (long * .602)), lh = s * 1.42, h = lines.length * lh + 20, first = o.first || 1;
+  const Y = i => y + 10 + (i - first) * lh, both = v => !v ? [] : Array.isArray(v[0]) ? v : [v], pairs = both(o.lit), dim = both(o.pale);
+  box(x, y, w, h, { f: '#f4f6f8', c: PALE, w: 1.5 });
+  pairs.forEach(([a, b]) => box(x + 2, Y(a), w - 4, (b - a + 1) * lh, { f: LIT, c: 'none', w: 0, r: 2 }));
+  lines.forEach((l, k) => {
+    if (o.upto != null && k >= o.upto) return;
+    const i = first + k, base = Y(i) + lh * .5 + s * .35;
+    if (nums) T(x + 32, base, String(i), { s: Math.max(15.5, s * .8), a: 'end', c: GREY });
+    if (!l.trim()) return;
+    const e = E('text', { class: 't', 'data-s': s, x: x + left, y: base, 'font-family': FONT.mono, 'font-size': s, 'xml:space': 'preserve', fill: dim.some(([a, b]) => i >= a && i <= b) ? PALE : INK }); e.style.whiteSpace = 'pre'; e.textContent = l;
+  });
+  return { x, y, w, h, s, cy: i => Y(i) + lh / 2, end: i => x + left + (lines[i - first] || '').length * s * .602, right: x + w, bottom: y + h };
+}
+
+const TYPED = {}, TRIED = {}, MOUSE = matchMedia('(hover: hover) and (pointer: fine)').matches;
+let FIELD = null;
+const typed = (id, value) => TYPED[id] == null ? value : TYPED[id], tried = id => TRIED[id] || [];
+function field(o) {
+  const v = typed(o.id, o.value), w = o.w || 150, h = 54, col = role(o.role || 'theta').t;
+  if (o.label) T(o.x, o.y - 12, o.label, { s: 22 });
+  if (o.unit) T(o.x + w + 12, o.y + h / 2 + 9, o.unit, { s: 26 });
+  box(o.x, o.y, w, h, { r: 4 });
+  if (STILL) { T(o.x + 14, o.y + h / 2 + 11, String(v), { s: 30, b: true, c: col }); return v; }
+  const e = document.createElement('input');
+  Object.assign(e, { className: 'field', type: 'text', inputMode: 'decimal', autocomplete: 'off', spellcheck: false, maxLength: 7, value: String(v) });
+  e.setAttribute('aria-label', o.label || o.id); e.style.cssText = `left:${o.x}px;top:${o.y}px;width:${w}px;height:${h}px;color:${col}`;
+  e.oninput = () => wrong(null);
+  e.onkeydown = ev => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const untouched = e.value === FIELD.was, k = ev.key; ev.stopPropagation();
+    if (k === 'Enter' || k === 'PageDown' || untouched && (k === 'ArrowRight' || k === ' ')) { ev.preventDefault(); next(); }
+    else if (k === 'PageUp' || untouched && k === 'ArrowLeft') { ev.preventDefault(); back(); }
+    else if (k === ' ') ev.preventDefault();
+    else if (k === 'Escape') { e.value = FIELD.was; wrong(null); e.blur(); }
+  };
+  LAYER.host.appendChild(e); FIELD = { o, e, was: String(v) };
+  if (o.now && MOUSE) setTimeout(() => { if (e.isConnected) { e.focus({ preventScroll: true }); e.select(); } }, 0);
+  return v;
+}
+function wrong(str) {
+  const f = FIELD; if (f.hint) { f.hint.remove(); f.hint = null; }
+  if (!str) return;
+  const d = f.hint = document.createElement('div'); d.className = 'hint'; d.textContent = str; d.style.cssText = `left:${f.o.x}px;top:${f.o.y + 60}px`; LAYER.host.appendChild(d);
+}
+function take() {
+  const f = FIELD; if (!f || !f.e.isConnected || f.e.value === f.was) return true;
+  const o = f.o, str = f.e.value.trim().replace(',', '.').replace(/^\+/, ''), v = /^(\d+\.?\d*|\.\d+)$/.test(str) ? Number(str) : NaN;
+  if (!(o.min == null ? v > 0 : v >= o.min) || v > (o.max == null ? 1e6 : o.max)) { wrong(o.hint || 'Type a positive number, such as 6.5.'); f.e.focus({ preventScroll: true }); f.e.select(); return false; }
+  const same = v === typed(o.id, o.value); TYPED[o.id] = v; if (!same) TRIED[o.id] = tried(o.id).concat(v);
+  if (o.go || same) return true;
+  redraw(); return false;
+}
+
+const part = (id, slides) => { const p = PAGE.parts.find(q => q.id === id); if (!p) throw new Error('no part ' + id); p.slides = (p.slides || []).concat(slides); };
+const SCREENS = [];
+function collect() {
+  let no = 0;
+  PAGE.parts.forEach((p, i) => {
+    if (PAGE.only && p.first) no = p.first - 1;
+    const add = (s, k) => SCREENS.push(Object.assign({ part: i, k, key: p.id + '.' + k }, s));
+    add({ kind: 'sep', title: p.name, clicks: 1, draw: () => separator(p, i) }, 0);
+    if (p.kind === 'live') liveScreens(p).forEach((s, k) => add(s, k + 1));
+    else (p.slides || []).forEach((s, k) => add(Object.assign({ kind: 'slide', no: ++no }, s), k + 1));
+  });
+  SCREENS.total = no;
+}
+function separator(p, i) {
+  if (p.group) T(40, 128, p.group, { s: 30, b: true, c: GREY });
+  T(40, 200, p.name, { s: 54, b: true, w: 700 });
+  T(40, 200 + 64 * layout(p.name, 54, { b: true, w: 700 }).length, p.what, { s: 26, w: 640, c: GREY });
+  if (p.aside) return;
+  let y = p.group ? 72 : 114;
+  PAGE.parts.forEach((q, k) => {
+    if (q.aside) return;
+    if (q.group && opens(k)) { y += k ? 84 : 56; T(780, y, q.group, { s: 24, b: true, c: q.group === p.group ? INK : GREY }); }
+    y += 56;
+    if (k === i) box(780, y - 34, 460, 48, { f: LIT, c: LIT, r: 6 });
+    T(800, y, q.name, { s: Math.min(24, 24 * 422 / width(q.name, 24, { b: true })), b: k === i, c: k === i ? INK : GREY });
+  });
+}
+const opens = k => k === 0 || PAGE.parts[k].group !== PAGE.parts[k - 1].group;
+const framesOf = (s, c) => s.play && s.play[c] ? s.play[c][0] : 1;
+let TIMER = null;
+const titleOf = s => typeof s.title === 'function' ? s.title() : s.title;
+function render(s, c, host, still, f) {
+  host.textContent = ''; STILL = still; SCREEN = s; s.click = c; FIELD = null;
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 1280 720'); svg.setAttribute('width', 1280); svg.setAttribute('height', 720); host.appendChild(svg);
+  LAYER = { svg, host }; G = svg;
+  if (s.kind !== 'sep') T(40, 52, titleOf(s), { s: 34, b: true });
+  try { s.draw(c, s, f || framesOf(s, c)); if (off(s)) chip(1240, 18, off(s).back, addressOf(...home(s)), { a: 'end', back: true, s: 20 }); } catch (e) { T(40, 400, 'ERROR ' + e.message, { s: 26, c: '#cc0000', w: 1200 }); console.error(`${s.key} click ${c}: ${e.stack || e.message}`); }
+}
+
+let NOW = 0, CLICK = 1, DRAWN = false, HOME = null;
+const $ = id => document.getElementById(id);
+const off = s => PAGE.parts[s.part].aside;
+const home = s => { if (HOME) return HOME; const i = SCREENS.map(q => PAGE.parts[q.part].id).lastIndexOf(off(s).of); return [i, SCREENS[i].clicks]; };
+const beyond = d => { const s = SCREENS[NOW], t = SCREENS[NOW + d]; return t && (off(t) ? t.part === s.part : !off(s)) ? NOW + d : -1; };
+const nameOf = s => s.kind === 'sep' ? PAGE.parts[s.part].name : `${s.no || s.k}  ${titleOf(s)}`;
+const goesOn = () => { const s = SCREENS[NOW]; return CLICK === s.clicks && beyond(1) < 0 && off(s) ? 'Return' : s.next ? s.next(CLICK) : 'Next'; };
+const addressOf = (i, c) => { const s = SCREENS[i]; return '#' + (s.kind === 'slide' ? s.no + '.' + c : s.kind === 'live' ? `${PAGE.parts[s.part].id}.${s.k}.${c}` : PAGE.parts[s.part].id); };
+const address = () => addressOf(NOW, CLICK);
+function redraw() {
+  clearTimeout(TIMER);
+  const s = SCREENS[NOW]; render(s, CLICK, $('stage'), false); DRAWN = true;
+  const last = CLICK === s.clicks && beyond(1) < 0, p = PAGE.parts[s.part], n = p.kind === 'live' ? `step ${s.k} of ${p.steps.length}` : `slide ${s.no} of ${SCREENS.total}`;
+  $('pos').textContent = s.kind === 'sep' ? p.name : `${n}${s.clicks > 1 ? `, click ${CLICK} of ${s.clicks}` : ''}`;
+  SCREENS.forEach((q, k) => { if (typeof q.title === 'function') $('jump').options[k].textContent = nameOf(q); });
+  $('jump').value = NOW; $('back').disabled = NOW === 0 && CLICK === 1;
+  $('next').textContent = goesOn(); $('next').disabled = last && !off(s);
+  document.querySelectorAll('#parts button').forEach((b, i) => b.classList.toggle('on', off(s) ? PAGE.parts[i].id === off(s).of : i === s.part));
+  if (location.hash !== address()) history.replaceState(null, '', address());
+}
+function go(i, c) { const k = clamp(i, 0, SCREENS.length - 1), t = SCREENS[k]; if (DRAWN && off(t) && !off(SCREENS[NOW])) HOME = [NOW, CLICK]; NOW = k; CLICK = clamp(c === 'last' ? t.clicks : c || 1, 1, t.clicks); if (t.enter) t.enter(); redraw(); }
+function next() { if (!take()) return; const s = SCREENS[NOW]; if (s.onnext && s.onnext(CLICK)) return; if (CLICK < s.clicks) { CLICK++; redraw(); } else if (beyond(1) >= 0) go(NOW + 1, 1); else { if (off(s)) go(...home(s)); return; } play(); }
+function play() {
+  const s = SCREENS[NOW], n = framesOf(s, CLICK), t0 = performance.now(); let f = 0; if (n < 2) return;
+  const tick = () => { render(s, CLICK, $('stage'), false, ++f); if (f < n) TIMER = setTimeout(tick, t0 + f * s.play[CLICK][1] - performance.now()); }; tick();
+}
+function back() { const s = SCREENS[NOW]; if (CLICK > 1) { CLICK--; redraw(); } else if (beyond(-1) >= 0) go(NOW - 1, 'last'); else if (off(s)) go(...home(s)); }
+function open(h) {
+  const q = decodeURIComponent(h.replace(/^#/, '')), m = /^(\d+)(?:\.(\d+))?$/.exec(q);
+  if (m) { const i = SCREENS.findIndex(s => s.no === +m[1]); if (i >= 0) return go(i, +m[2] || 1); }
+  const w = q.split('.'), p = PAGE.parts.findIndex(x => x.id === w[0]);
+  if (p >= 0) { const i = SCREENS.findIndex(s => s.part === p && s.k === (+w[1] || 0)); if (i >= 0) return go(i, +w[2] || 1); }
+  go(0, 1);
+}
+function fit() {
+  const bar = $('bar'), parts = $('parts'); parts.style.display = ''; if (bar.scrollWidth > bar.clientWidth) parts.style.display = 'none';
+  const b = $('room').getBoundingClientRect(), k = Math.min(b.width / 1280, b.height / 720), s = $('stage'); s.style.transform = `translate(${(b.width - 1280 * k) / 2}px, ${(b.height - 720 * k) / 2}px) scale(${k})`;
+}
+const shown = n => n > 12 ? [...range(10), n - 1] : range(n);
+function sheet(q, tile) {
+  const m = /^([^.]+)(?:\.(\d+)(?:-(\d+))?)?$/.exec(q), i = PAGE.parts.findIndex(p => p.id === m[1]), a = m[2] ? +m[2] : 0, b = m[3] ? +m[3] : m[2] ? a : 1e9;
+  document.body.className = 'sheet'; document.body.textContent = '';
+  if (i < 0) { document.body.textContent = 'no part ' + m[1]; return; }
+  SCREENS.filter(s => s.part === i && s.k >= a && s.k <= b).forEach(s => range(s.clicks).forEach(k => shown(framesOf(s, k + 1)).forEach(g => {
+    const f0 = g + 1 < framesOf(s, k + 1) ? g + 1 : 0, name = `${s.no || s.k}.${k + 1}` + (f0 ? ' frame ' + f0 : ''), d = document.createElement('div'), l = document.createElement('b'), f = document.createElement('div'), h = document.createElement('div');
+    d.className = 'tile'; f.style.width = tile + 'px'; f.style.height = tile * .5625 + 'px'; h.className = 'host'; h.style.transform = `scale(${tile / 1280})`; h.dataset.at = name;
+    l.textContent = name; f.appendChild(h); d.append(l, f); document.body.appendChild(d); render(s, k + 1, h, true, f0);
+  })));
+  document.body.dataset.ready = 1;
+}
+window.addEventListener('DOMContentLoaded', () => {
+  collect();
+  const q = new URLSearchParams(location.search);
+  if (q.has('sheet')) { sheet(q.get('sheet'), +q.get('w') || 480); return; }
+  PAGE.parts.forEach((p, i) => {
+    const b = document.createElement('button'); b.textContent = p.short || p.name; b.onclick = () => go(SCREENS.findIndex(s => s.part === i), 1); if (i && opens(i)) b.className = 'opens'; if (!p.aside) $('parts').appendChild(b);
+    const o = document.createElement('optgroup'); o.label = (p.group ? p.group + ': ' : '') + p.name;
+    SCREENS.forEach((s, k) => { if (s.part === i) { const e = document.createElement('option'); e.value = k; e.textContent = nameOf(s); o.appendChild(e); } });
+    $('jump').appendChild(o);
+  });
+  $('jump').onchange = e => { go(+e.target.value, 1); e.target.blur(); };
+  $('next').onclick = next; $('back').onclick = back;
+  $('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); };
+  $('stage').addEventListener('click', e => { if (e.target.closest('input, textarea, button, a') || SCREENS[NOW].kind === 'live' || String(getSelection())) return; next(); });
+  window.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('textarea, select, input') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.target.tagName === 'BUTTON' && e.key !== 'ArrowRight' && e.key !== 'PageDown') return; e.preventDefault(); next(); }
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); back(); }
+  });
+  window.addEventListener('resize', fit); window.addEventListener('hashchange', () => { if (location.hash !== address()) open(location.hash); });
+  new ResizeObserver(fit).observe($('room'));
+  fit(); open(location.hash);
+});
+
+const MONO = str => '`' + str + '`';
+function task(str, o = {}) {
+  const s = o.s || 21, w = o.w || 1200, x = o.x || 40, y = o.y || 72, lines = layout(str, s, { w: w - 28 }).length, h = lines * s * 1.28 + 14;
+  box(x, y, w, h, { r: 4, w: 1.5 }); T(x + 14, y + 7 + s * .95, str, { s, w: w - 28 });
+  return y + h;
+}
+function vari(x, y, name, value, o = {}) {
+  const w = o.w || 150, h = o.h || 92, r = role(o.empty ? 'plain' : o.role), pale = o.empty || o.pale, text = v => typeof v === 'number' ? num(v, o.dp == null ? 4 : o.dp) : String(v);
+  box(x, y, w, h, { f: o.empty ? WHITE : r.f, c: pale ? PALE : r.c, d: o.empty ? '7 6' : undefined, r: 6 });
+  if (name[0] === '@') F(x + 10, y + 25, name, { s: 26, c: pale ? PALE : o.nc }); else T(x + 10, y + 23, MONO(name), { s: o.ns || 21, c: pale ? PALE : INK });
+  if (o.old != null) { const q = T(x + w - 10, y + 24, text(o.old), { s: 20, a: 'end', c: GREY }); line(q.x - 3, y + 17, q.x + q.w + 3, y + 17, { w: 2.5, c: HOT }); }
+  const str = o.empty || value == null ? '' : text(value);
+  let s = o.s || 34; while (str && s > 14 && width(str, s, { b: true }) > w - 16) s -= 1;
+  if (str) T(x + w / 2, y + 24 + (h - 24) / 2 + s * (o.sub ? .2 : .34), str, { s, b: true, a: 'middle', c: o.pale ? PALE : r.t });
+  if (o.sub) T(x + w / 2, y + h - 9, o.sub, { s: 17, a: 'middle', c: pale ? PALE : r.t });
+  if (o.note) T(x + w / 2, y + h + 22, o.note, { s: 18, a: 'middle', c: pale ? PALE : GREY });
+  if (o.ring) ring(x, y, w, h);
+  return { x, y, w, h, l: x, r: x + w, t: y, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+function wire(a, b, o = {}) {
+  const p = (q, side, k = .5) => side === 'r' ? [q.r, q.t + k * q.h] : side === 'l' ? [q.l, q.t + k * q.h] : side === 't' ? [q.l + k * q.w, q.t] : [q.l + k * q.w, q.b];
+  const from = p(a, o.from || 'r', o.k), to = p(b, o.to || 'l', o.k2), g = (q, side, d) => side === 'r' ? [q[0] + d, q[1]] : side === 'l' ? [q[0] - d, q[1]] : side === 't' ? [q[0], q[1] - d] : [q[0], q[1] + d];
+  arrow([g(from, o.from || 'r', 4), ...(o.via || []), g(to, o.to || 'l', 4)], { w: 2.5, c: o.c, d: o.d });
+}
+function output(x, y, w, lines, o = {}) {
+  const s = o.s || 20, lh = s * 1.4, h = Math.max(o.rows || 1, lines.length) * lh + 14, bad = o.bad;
+  if (o.name !== '') T(x, y - 10, o.name || 'the program prints', { s: 18, c: GREY });
+  line(x, y, x, y + h, { w: 5, c: bad ? '#cc0000' : ROLES.yhat.c });
+  lines.forEach((l, i) => T(x + 14, y + 7 + i * lh + s * 1.02, MONO(l), { s: s / .9, c: bad ? '#a00000' : INK }));
+  return { x, y, w, h, bottom: y + h, right: x + w };
+}
+function vote(x, y, w, options, o = {}) {
+  const h = o.h || 50, gap = 12, X = i => x + (o.across ? i * (w + 16) : 0), Y = i => y + (o.across ? 0 : i * (h + gap));
+  options.forEach((t, i) => {
+    const on = o.show && i === o.right, off = o.show && !on, s = o.s || 22;
+    box(X(i), Y(i), w, h, { f: on ? LIT : WHITE, r: 6, c: off ? PALE : INK, w: on ? 4 : 2 });
+    T(X(i) + 16, Y(i) + h / 2 + s * .36, 'ABCD'[i], { s, b: true, c: off ? PALE : INK }); T(X(i) + 48, Y(i) + h / 2 + s * .36, t, { s, c: off ? PALE : INK });
+  });
+  return { x, y, cx: i => X(i) + w / 2, cy: i => Y(i) + h / 2, bottom: Y(o.across ? 0 : options.length - 1) + h, right: X(o.across ? options.length - 1 : 0) + w };
+}
+function again(c, from, to, o = {}) { const x = c.right + 3, d = o.d || 30; arrow([[x, c.cy(from)], [x + d, c.cy(from)], [x + d, c.cy(to)], [x + 2, c.cy(to)]], { w: o.w || 3, c: o.c || HOT }); }
+function quote(x, y, w, words, source, o = {}) {
+  const s = o.s || 28, b = T(x + 24, y + s, words, { s, w: w - 24, lh: 1.34 }), end = b.y + b.h + 4;
+  line(x, y + 4, x, end, { w: 5, c: PALE }); const e = T(x + 24, end + 26, source, { s: 18, c: GREY, w: w - 24 });
+  return { x, y, w, bottom: e.y + e.h };
+}
+
+'use strict';
+const LIVES = {}, CELLS = {}, RESULTS = {}, SEGS = {}, EMPTY = { out: '', old: '', values: {}, was: {}, rounds: [], at: [], error: null };
+const live = (id, o) => { LIVES[id] = o; };
+const PY = { state: 'idle', why: '', worker: null, wait: {}, n: 0, ready: null };
+const WORKER = `let py = null;
+self.onmessage = async e => { const m = e.data;
+  try {
+    if (m.type === 'init') { importScripts(m.url + 'pyodide.js'); py = await loadPyodide({ indexURL: m.url }); if (m.packages.length) await py.loadPackage(m.packages, { messageCallback() {} }); py.FS.writeFile('/home/pyodide/runtime.py', m.runtime); py.runPython('import sys; sys.path.insert(0, "/home/pyodide"); import runtime'); postMessage({ type: 'ready', version: py.version }); }
+    else postMessage({ type: 'done', id: m.id, result: py.globals.get('runtime').run(m.job) });
+  } catch (err) { postMessage({ type: m.type === 'init' ? 'fail' : 'done', id: m.id, error: String(err && err.message || err) }); } };`;
+function startPython() {
+  if (PY.ready) return PY.ready;
+  if (new URLSearchParams(location.search).has('offline')) { PY.state = 'offline'; return PY.ready = Promise.resolve(false); }
+  PY.state = 'loading';
+  return PY.ready = new Promise(done => {
+    const stop = why => { if (PY.state !== 'loading') return; PY.state = 'offline'; PY.why = why; tell(); done(false); };
+    const timer = setTimeout(() => stop('no answer'), 60000);
+    try {
+      const w = PY.worker = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })));
+      w.onerror = e => stop(e.message || 'the worker failed');
+      w.onmessage = e => {
+        const m = e.data;
+        if (m.type === 'ready') { clearTimeout(timer); PY.state = 'ready'; PY.version = m.version; tell(); done(true); }
+        else if (m.type === 'fail') { clearTimeout(timer); stop(m.error); }
+        else { const f = PY.wait[m.id]; delete PY.wait[m.id]; if (f) f(m.error ? Object.assign({}, EMPTY, { error: m.error }) : JSON.parse(m.result)); }
+      };
+      w.postMessage({ type: 'init', url: PAGE.pyodide, packages: PAGE.packages || [], runtime: PAGE.runtime });
+    } catch (e) { stop(String(e.message || e)); }
+  });
+}
+function stopPython() {
+  const all = Object.values(PY.wait); PY.worker.terminate(); PY.wait = {}; PY.ready = null; PY.state = 'idle'; startPython();
+  all.forEach(f => f(Object.assign({}, EMPTY, { error: 'Stopped: the cell did not come to an end.' })));
+}
+const ask = job => new Promise(done => { const id = ++PY.n, timer = setTimeout(stopPython, 25000); PY.wait[id] = r => { clearTimeout(timer); done(r); }; PY.worker.postMessage({ type: 'run', id, job: JSON.stringify(job) }); });
+const tell = () => { const e = document.getElementById('py'); if (e) e.textContent = PY.state === 'loading' ? 'Python is loading' : PY.state === 'offline' ? 'no Python: recorded runs' : ''; };
+
+const segs = p => SEGS[p.id] || (SEGS[p.id] = p.steps.map(() => null));
+const linesOf = (p, k) => (k ? '\n' : '') + p.steps[k].code;
+const seg = (p, k) => segs(p)[k] == null ? linesOf(p, k) : segs(p)[k];
+const prepared = (p, k) => k < 0 ? '' : p.grow ? range(k + 1).map(i => linesOf(p, i)).join('') : p.steps[k].code;
+function textOf(p, k) {
+  if (k < 0) return '';
+  if (p.grow) return range(k + 1).map(i => seg(p, i)).join('');
+  const c = CELLS[p.id + '.' + k]; return c != null && c.trim() ? c : p.steps[k].code;
+}
+const size = str => str.split('\n').length;
+function echoOf(p, k, code) {
+  if (!p.grow) return p.steps[k].echo ? [[1, size(code), p.steps[k].echo]] : [];
+  let end = 1; const all = [];
+  range(k + 1).forEach(i => { const t = seg(p, i), from = t[0] === '\n' ? end + 1 : end; end += size(t) - 1; if (p.steps[i].echo && t.trim()) all.push([from, end, p.steps[i].echo]); });
+  return all;
+}
+function edit(p, k, now) {
+  const shown = CLICK > 1 || p.steps[k].given, all = range(k + 1).map(i => i < k || shown ? seg(p, i) : segs(p)[k] || ''), was = all.join('');
+  let a = 0, z = 0, from = 0;
+  while (a < was.length && a < now.length && was[a] === now[a]) a++;
+  while (z < was.length - a && z < now.length - a && was[was.length - 1 - z] === now[now.length - 1 - z]) z++;
+  const end = was.length - z, add = now.slice(a, now.length - z), starts = all.map(s => { const f = from; from += s.length; return f; });
+  const at = starts.reduce((m, f, i) => (add[0] === '\n' ? f <= a : f < a) ? i : m, 0);
+  all.forEach((s, i) => { const f = starts[i], q = s.slice(0, clamp(a - f, 0, s.length)) + (i === at ? add : '') + s.slice(clamp(end - f, 0, s.length)); if (q !== s) segs(p)[i] = i === k && CLICK === 1 && !q.trim() ? null : q; });
+}
+const near = (x, y) => typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y)) : Array.isArray(y) ? Array.isArray(x) && x.length === y.length && y.every((v, i) => near(x[i], v)) : y && typeof y === 'object' ? !!x && Object.keys(y).every(i => near(x[i], y[i])) : x === y;
+const ownText = (p, k) => CELLS[p.id + '.' + k + '/own'] == null ? p.steps[k].start : CELLS[p.id + '.' + k + '/own'];
+async function runCell(p, k, own) {
+  const st = p.steps[k], key = p.id + '.' + k + (own ? '/own' : ''), one = p.grow || st.start != null, code = own ? ownText(p, k) : textOf(p, k);
+  const clean = code.trim() === prepared(p, k).trim() && (one || range(k).every(i => textOf(p, i).trim() === p.steps[i].code.trim()));
+  const e = document.getElementById('py'); if (e) e.textContent = PY.state === 'loading' ? 'Python is loading' : 'running';
+  const echo = echoOf(p, k, code), job = one ? { before: p.grow && k ? [textOf(p, k - 1)] : [], code, show: p.show, echo, fresh: true, limit: 4 } : { before: range(k).map(i => textOf(p, i)), code, show: p.show, echo, limit: 12 };
+  job.base = p.base || [];
+  if (await startPython()) RESULTS[key] = await ask(job);
+  else RESULTS[key] = clean ? st.run : Object.assign({}, EMPTY, own ? {} : st.run, { out: '', old: '', error: 'Python could not be loaded; the recorded run belongs to the code as given' });
+}
+function valuesOf(p, k, ran) {
+  if (ran) return (STILL ? null : RESULTS[p.id + '.' + k]) || p.steps[k].run;
+  if (k === 0 || p.steps[k].start != null) return EMPTY;
+  const r = (STILL ? null : RESULTS[p.id + '.' + (k - 1)]) || p.steps[k - 1].run; return Object.assign({}, EMPTY, { values: r.values, was: r.was, out: r.out });
+}
+
+const put = (tag, cls, css, words) => { const e = document.createElement(tag); if (cls) e.className = cls; e.style.cssText = css; if (words != null) e.textContent = words; LAYER.host.appendChild(e); return e; };
+const longest = lines => Math.max(1, ...lines.map(q => q.length));
+function paper(x, y, w, h, fs, lh, code, marked, change, run) {
+  const css = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${fs}px;line-height:${lh}px`, under = put('pre', 'under', css);
+  const paint = str => { const lines = str.split('\n'), on = marked(lines); under.textContent = ''; lines.forEach((q, i) => { const d = document.createElement('div'); d.style.height = lh + 'px'; d.className = (on(i, q) ? 'new ' : '') + (/^\s*#/.test(q) ? 'hash' : ''); d.textContent = q; under.appendChild(d); }); };
+  paint(code); if (STILL) return;
+  const ed = put('textarea', 'cell clear', css); ed.value = code; ed.wrap = 'off'; writing(ed, str => { change(str); paint(str); }, run);
+  ed.onscroll = () => { under.scrollTop = ed.scrollTop; under.scrollLeft = ed.scrollLeft; };
+}
+function writing(ed, change, run) {
+  ed.spellcheck = false; ed.autocapitalize = 'off'; ed.setAttribute('aria-label', 'Python code');
+  ed.oninput = () => { change(ed.value); $('next').textContent = goesOn(); };
+  ed.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); run(); } if (e.key === 'Tab') { e.preventDefault(); ed.setRangeText('    ', ed.selectionStart, ed.selectionEnd, 'end'); ed.oninput(); } if (e.key === 'Escape') ed.blur(); };
+}
+function button(x, y, run) { if (STILL) return; const b = put('button', 'run', `left:${x}px;top:${y}px`, 'Run'); b.onclick = run; }
+function status(x, y, w) { const i = put('span', 'py', `left:${x}px;top:${y}px;width:${w}px`); if (!STILL) { i.id = 'py'; tell(); } }
+function printed(x, y, w, h, fs, r, ran) {
+  const old = ran ? (r.old && r.out.startsWith(r.old) ? r.old : '') : r.out, now = ran ? r.out.slice(old.length) : '', bad = ran && r.error;
+  if (!old && !now && !bad) return;
+  const o = put('pre', bad ? 'out bad' : 'out', `left:${x}px;top:${y}px;width:${w}px;max-height:${h}px;font-size:${fs}px;line-height:${Math.round(fs * 1.38)}px`);
+  if (old) { const s = document.createElement('span'); s.className = 'past'; s.textContent = old; o.appendChild(s); }
+  o.appendChild(document.createTextNode(now + (bad ? r.error.replace(/^NameError: name '____' is not defined \(the cell, line (\d+)\)$/, 'Line $1 still has a gap.') : '')));
+  if (ran && !bad) o.scrollTop = o.scrollHeight;
+}
+
+function liveScreens(p) {
+  const L = LIVES[p.session] || { picture() {} };
+  const whole = p.grow ? prepared(p, p.steps.length - 1).split('\n') : [], edge = L.left || 684;   // the picture begins at `left`
+  const says = p.grow ? longest(p.steps[p.steps.length - 1].run.out.split('\n')) : 0;
+  return p.steps.map((st, k) => {
+    const yours = st.start != null, total = st.given ? 2 : 3, key = p.id + '.' + k, at = () => { const s = SCREENS[NOW]; return s.part === PAGE.parts.indexOf(p) && s.k === k + 1; };
+    const run = () => runCell(p, k).then(() => { if (at()) { CLICK = total; redraw(); } }), runOwn = () => runCell(p, k, true).then(() => { if (at()) redraw(); });
+    const typedIt = () => p.grow ? !!(segs(p)[k] || '').trim() : !!(CELLS[key] || '').trim();
+    return {
+      kind: 'live', title: st.title, clicks: total,
+      enter() { startPython(); },
+      next: c => c === total ? 'Next' : yours ? (c === 1 ? 'Solution' : 'Run') : st.given || c === 2 || typedIt() ? 'Run' : 'Type',
+      onnext(c) {
+        if (c === total || yours && c === 1) return false;
+        if (!yours && !st.given && c === 1 && !typedIt()) { if (p.grow) segs(p)[k] = linesOf(p, k); else CELLS[key] = st.code; CLICK = 2; redraw(); return true; }
+        run(); return true;
+      },
+      draw(c) {
+        const own = yours && c === 1, mine = own && !STILL ? RESULTS[key + '/own'] : null, ran = c === total || !!mine, r = mine || valuesOf(p, k, ran && !own);
+        const said = ran && st.after && (st.stops ? r.error : !r.error && near(r.values, st.run.values)) ? st.after : st.say || ''; LAYER.host.dataset.said = said;
+        if (p.grow && ran && r.error && !st.stops) put('div', 'fault', 'left:40px;top:68px;width:1200px', r.error); else say(said);
+        if (p.grow && ran && r.error && st.stops) put('div', 'fault', `left:${edge}px;top:${L.fault || 650}px;width:${1240 - edge}px`, r.error);
+        if (p.grow) {
+          const code = STILL ? prepared(p, c > 1 || st.given ? k : k - 1) : c > 1 || st.given || typedIt() ? textOf(p, k) : textOf(p, k - 1), before = () => k ? (STILL ? prepared(p, k - 1) : textOf(p, k - 1)).split('\n').length : 0;
+          const lines = code.split('\n'), n = Math.max(whole.length, lines.length), lh = Math.min(30, Math.floor(578 / n)), fs = Math.min(21, lh / 1.32, (edge - 106 - says * 9.65) / (longest(whole) * .603)), w = Math.ceil(longest(whole) * fs * .603) + 30, x = 40 + w + 14, room = Math.min(230, edge - x);
+          paper(40, 112, w, n * lh + 22, fs, lh, code, all => { let a = before(), z = all.length - 1; while (a <= z && !all[a].trim()) a++; while (z >= a && !all[z].trim()) z--; return i => i >= a && i <= z; }, str => edit(p, k, str), run);
+          button(x, 112, run); status(x, 151, room);
+          printed(x, 188, room, 524, clamp((room - 22) / (Math.max(says, longest(r.out.split('\n'))) * .603), 13, 18), Object.assign({}, r, { error: null }), ran);
+        } else if (yours) {
+          const code = own ? (STILL ? st.start : ownText(p, k)) : STILL ? st.code : textOf(p, k), n = Math.max(st.code.split('\n').length, code.split('\n').length), lh = Math.min(26, Math.floor(440 / n)), W = edge - 60, fs = Math.min(19, lh / 1.3, (W - 30) / (longest((st.code + '\n' + st.start).split('\n')) * .603)), h = n * lh + 22;
+          paper(40, 112, W, h, fs, lh, code, () => (i, q) => q.includes(own ? '____' : '\u{1F3AF}'), str => { CELLS[own ? key + '/own' : key] = str; }, own ? runOwn : run);
+          button(40, 126 + h, own ? runOwn : run); status(130, 134 + h, 480); printed(40, 176 + h, W, 706 - 176 - h, 18, r, ran);
+        } else {
+          const code = !STILL && CELLS[key] != null ? CELLS[key] : st.given || c > 1 ? st.code : '', both = (st.code + '\n' + code).split('\n'), n = Math.max(3, st.code.split('\n').length, code.split('\n').length), fs = Math.min(18, 330 / n, 560 / (longest(both) * .603)), lh = fs * 1.42, h = n * lh + 22, css = `left:40px;top:124px;width:590px;height:${h}px;font-size:${fs}px;line-height:${lh}px`;
+          if (STILL) put('pre', 'cell', css, code); else { const ed = put('textarea', 'cell', css); ed.value = code; writing(ed, str => { CELLS[key] = str; }, run); }
+          button(40, 138 + h, run); status(130, 146 + h, 480); if (ran) printed(40, 188 + h, 590, Math.max(60, 518 - h), 18, r, ran);
+        }
+        L.picture(r.values, { k: k + 1, ran, own, rounds: r.rounds, at: r.at || range(r.rounds.length), was: r.was, error: r.error, title: st.title });
+      },
+    };
+  });
+}
+
+{
+const GOODS = N.goods, WHO = ['Anna', 'Marco'], DOT = ' \u00b7 ';
+const PRICES = 'A jar of oil costs 10 francs, a bunch of raisins 5 francs, a wooden stool 20 francs.';
+const ANNA = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools. **How many francs does she pay?**';
+const MARCO = PRICES + ' Marco buys 2 jars of oil and 2 bunches of raisins. **How many francs does he pay?**';
+const BOTH = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **How many francs does each of them pay?**';
+const WEIGH = 'A jar of oil costs 10 francs and weighs 9 kg, a bunch of raisins 5 francs and 2 kg, a wooden stool 20 francs and 7 kg. Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **What does each purchase cost, and how much does it weigh?**';
+const sumOf = (x, u) => x.map((v, i) => `${v}\u00a0\u00d7\u00a0${u[i]}`).join(' + ') + '\u00a0=\u00a0' + x.reduce((t, v, i) => t + v * u[i], 0);
+const colOf = (U, j) => U.map(r => r[j]);
+function falk(o) {
+  const cw = o.cw || 92, ch = o.ch || 62, s = o.s || 30, x = o.x == null ? 300 : o.x, y = o.y || 474, m = o.X.length, n = o.X[0].length, k = o.U ? o.U[0].length : 0, r = o.U ? o.U.length : 0;
+  const gx = o.gx == null ? 60 : o.gx, gy = o.gy == null ? 48 : o.gy, ux = x + n * cw + gx, uy = y - gy - r * ch, nm = o.names || ['@X', '@U', '@X@U'], ns = o.ns || 32, ls = o.ls || 21, roles = o.roles || ['data', 'theta'];
+  const A = grid(x, y, o.X, { role: roles[0], cw, ch, s, lit: (i, j) => o.lit && i === o.lit[0] && j === o.lit[1] || o.pair && i === o.pair[0] && j === o.pair[2] }); if (nm[0]) F(x + n * cw / 2, y + m * ch + ns + 6, nm[0], { s: ns, a: 'middle' });
+  if (o.rows !== false) (o.rows || WHO).forEach((w, i) => { if (i < m) T(x - 16, A.cy(i) + 7, w, { s: ls, a: 'end' }); });
+  const goods = o.goods || GOODS; if (o.goods !== false) goods.slice(0, n).forEach((g, j) => T(A.cx(j), y - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  let B = null, C = null;
+  if (o.U) {
+    B = grid(ux, uy, o.U, { role: roles[1], cw, ch, s, lit: (i, j) => o.pair && j === o.pair[1] && i === o.pair[2] }); if (nm[1]) F(ux + k * cw + 18, uy + r * ch / 2 + ns * .35, nm[1], { s: ns });
+    if (o.goods !== false) goods.slice(0, r).forEach((g, i) => T(ux - 14, B.cy(i) + 7, g, { s: ls - 2, a: 'end', c: GREY }));
+    if (o.units !== false) (o.units || ['francs', 'kg']).slice(0, k).forEach((g, j) => T(B.cx(j), uy - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  }
+  if (o.res) {
+    o.res.forEach((q, i) => q.forEach((v, j) => cell(ux + j * cw, y + i * ch, cw, ch, v == null ? '' : v, { role: 'yhat', s, f: v == null ? WHITE : undefined, d: v == null ? '7 5' : undefined })));
+    C = { cx: j => ux + (j + .5) * cw, cy: i => y + (i + .5) * ch, right: ux + o.res[0].length * cw, bottom: y + o.res.length * ch }; if (nm[2]) F(ux + o.res[0].length * cw / 2, C.bottom + ns + 6, nm[2], { s: ns, a: 'middle' });
+  }
+  if (o.on) { const [i, j] = o.on; ring(x + 3, y + i * ch + 3, n * cw - 6, ch - 6); if (o.U) ring(ux + j * cw + 3, uy + 3, cw - 6, r * ch - 6); if (o.res) ring(ux + j * cw + 3, y + i * ch + 3, cw - 6, ch - 6); }
+  return { x, y, ux, uy, cw, ch, A, B, C, uright: ux + k * cw, xbottom: y + m * ch };
+}
+
+const X0 = 420, CW = 150, CX = j => X0 + (j + .5) * CW, NAMES = ['jar of oil', 'raisins', 'stool'];
+const heads = y => GOODS.forEach((g, j) => T(CX(j), y, g, { s: 22, a: 'middle', c: GREY }));
+const shelf = () => NAMES.forEach((g, j) => { box(CX(j) - 64, 170, 128, 84, { f: ROLES.calc.f, c: GREY, r: 6 }); T(CX(j), 220, g, { s: 23, a: 'middle' }); });
+const tags = () => N.u.forEach((p, j) => { line(CX(j), 254, CX(j), 272, { w: 2, c: GREY }); cell(CX(j) - 58, 272, 116, 44, p + ' francs', { role: 'theta', s: 22 }); });
+const tiles = (x, y) => x.forEach((n, j) => range(n).forEach(i => { box(CX(j) - 46, y + i * 58, 92, 48, { role: 'data', r: 6 }); T(CX(j), y + 31 + i * 58, GOODS[j], { s: 21, a: 'middle', c: ROLES.data.t }); }));
+const buyer = (name, y = 640, h = 250) => { icon(name.toLowerCase(), 130, y, h); T(130, y + 30, name, { s: 22, a: 'middle' }); };
+function bill(o) {
+  const Y = i => 216 + i * 128, x = o.x || N.X[0], u = N.u, name = (i, a, b) => { if (o.names && b) F(X0 - 24, Y(i) + 46, b, { s: 36, a: 'end' }); else T(X0 - 24, Y(i) + 44, a, { s: 22, a: 'end' }); };
+  heads(196); row(X0, Y(0), x, { role: 'data', cw: CW, ch: 68, s: 34 }); name(0, 'how many', '@x');
+  if (o.upto > 1) { row(X0, Y(1), u, { role: 'theta', cw: CW, ch: 68, s: 34 }); name(1, 'price in francs', '@u'); }
+  if (o.upto > 2) { row(X0, Y(2), x.map((v, j) => v * u[j]), { role: 'calc', cw: CW, ch: 68, s: 34 }); name(2, 'count \u00d7 price'); [0, 1].forEach(j => { box(X0 + (j + 1) * CW - 15, Y(2) + 19, 30, 30, { r: 15, w: 1.5 }); T(X0 + (j + 1) * CW, Y(2) + 43, '+', { s: 26, a: 'middle', b: true }); }); }
+  if (o.total) { T(X0 + 3 * CW + 34, Y(2) + 46, '=', { s: 34, a: 'middle' }); cell(X0 + 3 * CW + 68, Y(2), 130, 68, x.reduce((t, v, j) => t + v * u[j], 0), { role: 'yhat', s: 34 }); }
+  return { y: Y, right: X0 + 3 * CW, tx: X0 + 3 * CW + 133 };
+}
+
+part('inner', [
+  { title: 'Anna goes shopping', clicks: 2, draw(c) {
+    task(ANNA); shelf(); tags(); buyer('Anna');
+    if (c === 1) note(920, 200, 320, 'Three goods and their prices.', { to: [CX(2) + 58, 294], s: 24 });
+    if (c > 1) { tiles(N.X[0], 366); note(920, 390, 320, 'What she buys: 2 jars of oil, 3 bunches of raisins, 2 stools.', { to: [CX(2) + 46, 414], s: 24 }); }
+  } },
+
+  { title: 'A purchase', clicks: 2, draw(c) {
+    task(ANNA); buyer('Anna'); const b = bill({ upto: c });
+    if (c === 1) note(920, 220, 320, 'Her purchase as a row of numbers: how many of each good.', { to: [b.right, 250], s: 24 });
+    if (c === 2) note(920, 348, 320, 'The prices as a row, in the same order.', { to: [b.right, 378], s: 24 });
+  } },
+
+  { title: 'What the purchase costs', clicks: 2, draw(c) {
+    task(ANNA); buyer('Anna'); const b = bill({ upto: 3, total: c > 1 });
+    if (c === 1) note(920, 476, 320, 'Each count times its price: 20, 15 and 40 francs.', { to: [b.right, 506], s: 24 });
+    if (c === 2) note(860, 590, 380, 'Added up: the purchase costs 75 francs.', { to: [b.tx, b.y(2) + 68], s: 24 });
+  } },
+
+  { title: 'The cost as an inner product', clicks: 3, draw(c) {
+    task(ANNA); buyer('Anna'); const b = bill({ upto: 3, total: true, names: true });
+    if (c === 1) note(920, 200, 320, 'A **vector** is a list of numbers in a fixed order. The counts are the vector @x.', { to: [b.right, 250], s: 24 });
+    if (c === 2) note(920, 340, 320, 'The prices are the vector @u.', { to: [b.right, 378], s: 24 });
+    if (c === 3) { F(X0, 610, '@x' + DOT + '@u = ' + sumOf(N.X[0], N.u), { s: 34 }); note(920, 330, 320, 'The cost is the **inner product** of @x and @u.', { to: [b.tx, b.y(2)], s: 24 }); }
+  } },
+
+  { title: 'A second purchase', clicks: 3, draw(c) {
+    task(MARCO); buyer('Marco'); const b = bill({ x: N.X[1], upto: c > 2 ? 3 : 2, total: c > 2, names: true });
+    if (c === 1) note(920, 200, 320, 'No stool: the third count is 0. It keeps its place in the row.', { to: [b.right, 250], s: 24 });
+    if (c === 2) { T(X0, 470, '**What is** @x' + DOT + '@u**?**', { s: 24 }); vote(X0, 490, 210, ['(20, 10, 0)', '30', '140'], { across: true, right: 1, s: 24 }); }
+    if (c === 3) { F(X0, 610, '@x' + DOT + '@u = ' + sumOf(N.X[1], N.u), { s: 34 }); note(920, 330, 320, 'Marco pays 30 francs. The zero adds nothing.', { to: [b.tx, b.y(2)], s: 24 }); }
+  } },
+
+  { title: 'The inner product', clicks: 3, draw(c) {
+    const cw = 110, x = 300, any = (y, s, r, name) => { const v = ['1', '2', '', 'n']; F(x - 24, y + 48, name, { s: 38, a: 'end' }); v.forEach((q, j) => { cell(x + j * cw, y, cw, 70, '', { role: r }); F(x + (j + .5) * cw, y + 47, q ? `@${s}_${q}` : '\u2026', { s: 36, a: 'middle' }); }); };
+    any(170, 'x', 'data', '@x'); any(290, 'u', 'theta', '@u');
+    if (c === 1) note(800, 175, 420, 'Two vectors with @n entries each. The small number is the position, counted from 1.', { to: [x + 4 * cw, 205], s: 24 });
+    if (c > 1) F(300, 460, '@x' + DOT + '@u = @x_1@u_1 + @x_2@u_2 + \u2026 + @x_n@u_n', { s: 42 });
+    if (c === 2) note(300, 520, 620, 'Entry times entry at the same position, then the sum.', { to: [560, 474], s: 24 });
+    if (c === 3) note(300, 520, 620, 'Two vectors go in, **one number** comes out.', { to: [330, 474], s: 24 });
+  } },
+
+  { title: 'Equal lengths', clicks: 2, draw(c) {
+    T(40, 98, 'The price of the stool is missing.', { s: 24 }); heads(196);
+    row(X0, 216, N.X[0], { role: 'data', cw: CW, ch: 68, s: 34 }); F(X0 - 24, 262, '@x', { s: 36, a: 'end' }); row(X0, 344, N.u.slice(0, 2), { role: 'theta', cw: CW, ch: 68, s: 34 }); cell(X0 + 2 * CW, 344, CW, 68, '', { d: '7 5', f: WHITE }); F(X0 - 24, 390, '@u', { s: 36, a: 'end' });
+    T(X0, 490, '**What is** @x' + DOT + '@u**?**', { s: 24 }); vote(X0, 510, 210, ['35', '75', 'not defined'], { across: true, right: 2, show: c > 1, s: 24 });
+    if (c > 1) note(920, 330, 320, 'A count without a price: the inner product needs two vectors of the same length.', { to: [X0 + 3 * CW, 378], s: 24 });
+  } },
+]);
+
+}
+{
+const GOODS = N.goods, WHO = ['Anna', 'Marco'], DOT = ' \u00b7 ';
+const PRICES = 'A jar of oil costs 10 francs, a bunch of raisins 5 francs, a wooden stool 20 francs.';
+const ANNA = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools. **How many francs does she pay?**';
+const MARCO = PRICES + ' Marco buys 2 jars of oil and 2 bunches of raisins. **How many francs does he pay?**';
+const BOTH = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **How many francs does each of them pay?**';
+const WEIGH = 'A jar of oil costs 10 francs and weighs 9 kg, a bunch of raisins 5 francs and 2 kg, a wooden stool 20 francs and 7 kg. Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **What does each purchase cost, and how much does it weigh?**';
+const sumOf = (x, u) => x.map((v, i) => `${v}\u00a0\u00d7\u00a0${u[i]}`).join(' + ') + '\u00a0=\u00a0' + x.reduce((t, v, i) => t + v * u[i], 0);
+const colOf = (U, j) => U.map(r => r[j]);
+function falk(o) {
+  const cw = o.cw || 92, ch = o.ch || 62, s = o.s || 30, x = o.x == null ? 300 : o.x, y = o.y || 474, m = o.X.length, n = o.X[0].length, k = o.U ? o.U[0].length : 0, r = o.U ? o.U.length : 0;
+  const gx = o.gx == null ? 60 : o.gx, gy = o.gy == null ? 48 : o.gy, ux = x + n * cw + gx, uy = y - gy - r * ch, nm = o.names || ['@X', '@U', '@X@U'], ns = o.ns || 32, ls = o.ls || 21, roles = o.roles || ['data', 'theta'];
+  const A = grid(x, y, o.X, { role: roles[0], cw, ch, s, lit: (i, j) => o.lit && i === o.lit[0] && j === o.lit[1] || o.pair && i === o.pair[0] && j === o.pair[2] }); if (nm[0]) F(x + n * cw / 2, y + m * ch + ns + 6, nm[0], { s: ns, a: 'middle' });
+  if (o.rows !== false) (o.rows || WHO).forEach((w, i) => { if (i < m) T(x - 16, A.cy(i) + 7, w, { s: ls, a: 'end' }); });
+  const goods = o.goods || GOODS; if (o.goods !== false) goods.slice(0, n).forEach((g, j) => T(A.cx(j), y - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  let B = null, C = null;
+  if (o.U) {
+    B = grid(ux, uy, o.U, { role: roles[1], cw, ch, s, lit: (i, j) => o.pair && j === o.pair[1] && i === o.pair[2] }); if (nm[1]) F(ux + k * cw + 18, uy + r * ch / 2 + ns * .35, nm[1], { s: ns });
+    if (o.goods !== false) goods.slice(0, r).forEach((g, i) => T(ux - 14, B.cy(i) + 7, g, { s: ls - 2, a: 'end', c: GREY }));
+    if (o.units !== false) (o.units || ['francs', 'kg']).slice(0, k).forEach((g, j) => T(B.cx(j), uy - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  }
+  if (o.res) {
+    o.res.forEach((q, i) => q.forEach((v, j) => cell(ux + j * cw, y + i * ch, cw, ch, v == null ? '' : v, { role: 'yhat', s, f: v == null ? WHITE : undefined, d: v == null ? '7 5' : undefined })));
+    C = { cx: j => ux + (j + .5) * cw, cy: i => y + (i + .5) * ch, right: ux + o.res[0].length * cw, bottom: y + o.res.length * ch }; if (nm[2]) F(ux + o.res[0].length * cw / 2, C.bottom + ns + 6, nm[2], { s: ns, a: 'middle' });
+  }
+  if (o.on) { const [i, j] = o.on; ring(x + 3, y + i * ch + 3, n * cw - 6, ch - 6); if (o.U) ring(ux + j * cw + 3, uy + 3, cw - 6, r * ch - 6); if (o.res) ring(ux + j * cw + 3, y + i * ch + 3, cw - 6, ch - 6); }
+  return { x, y, ux, uy, cw, ch, A, B, C, uright: ux + k * cw, xbottom: y + m * ch };
+}
+
+const list = v => Array.isArray(v) ? v : null, still = (x, str) => T(x, 672, 'Still there from before: ' + str, { s: 18, c: GREY, w: 1230 - x });
+live('inner', { left: 780, fault: 420,
+  picture(v, s) {
+    if (!s.ran && s.k === 1) return; const x = list(v.purchase), u = list(s.k === 4 && s.ran ? v.short : v.prices), cw = 86, X0 = 880; if (!x || !u) return;
+    const line3 = (y, q, r, n) => { T(X0 - 12, y + 34, MONO(n), { s: 20, a: 'end' }); q.forEach((a, i) => cell(X0 + i * cw, y, cw, 52, a, { role: r, s: 26 })); };
+    range(3).forEach(i => T(X0 + (i + .5) * cw, 146, String(i), { s: 19, a: 'middle', c: GREY })); T(X0 - 12, 146, 'position', { s: 18, a: 'end', c: GREY });
+    line3(158, x, 'data', 'purchase'); line3(226, u, 'theta', s.k === 4 && s.ran ? 'short' : 'prices'); if (s.k === 4 && s.ran) ring(X0 + 2 * cw + 4, 230, cw - 8, 44);
+    const t = v['inner(purchase, prices)']; if (typeof t === 'number' && !(s.k === 4 && s.ran)) { line3(294, x.map((a, i) => a * u[i]), 'calc', 'products'); cell(X0 + 3 * cw + 14, 294, 80, 52, t, { role: 'yhat', s: 26 }); }
+  },
+});
+const stand = (v, U, R, names, x) => { const X = list(v.purchases); if (X) falk({ X, U, res: R, names, rows: false, goods: false, units: false, cw: 66, ch: 50, s: 25, x, y: 400, gx: 34, gy: 34, ns: 26 }); };
+live('matvec', { left: 760,
+  picture(v, s) { still(780, '`prices` and `inner`'); if (!s.ran && s.k === 1) return; const u = list(v.prices), p = list(v['matvec(purchases, prices)']); stand(v, s.k > 1 && u ? u.map(q => [q]) : null, p ? p.map(q => [q]) : null, ['@X', '@u', '@p'], 780); },
+});
+live('matmat', { left: 850,
+  picture(v, s) {
+    still(866, '`purchases`, `prices`, `inner`, `matvec`'); if (!s.ran && s.k === 1) return; const U = list(v['[list(r) for r in zip(prices, kilos)]']), R = list(v['[list(r) for r in XU]']), K = list(v['[[c] for c in matvec(purchases, kilos)]']), one = !R && U && K;
+    stand(v, one ? U.map(r => [r[1]]) : U, one ? K : R, one ? ['@X', '', ''] : ['@X', '@U', '@X@U'], 866);
+  },
+});
+
+}
+{
+const GOODS = N.goods, WHO = ['Anna', 'Marco'], DOT = ' \u00b7 ';
+const PRICES = 'A jar of oil costs 10 francs, a bunch of raisins 5 francs, a wooden stool 20 francs.';
+const ANNA = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools. **How many francs does she pay?**';
+const MARCO = PRICES + ' Marco buys 2 jars of oil and 2 bunches of raisins. **How many francs does he pay?**';
+const BOTH = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **How many francs does each of them pay?**';
+const WEIGH = 'A jar of oil costs 10 francs and weighs 9 kg, a bunch of raisins 5 francs and 2 kg, a wooden stool 20 francs and 7 kg. Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **What does each purchase cost, and how much does it weigh?**';
+const sumOf = (x, u) => x.map((v, i) => `${v}\u00a0\u00d7\u00a0${u[i]}`).join(' + ') + '\u00a0=\u00a0' + x.reduce((t, v, i) => t + v * u[i], 0);
+const colOf = (U, j) => U.map(r => r[j]);
+function falk(o) {
+  const cw = o.cw || 92, ch = o.ch || 62, s = o.s || 30, x = o.x == null ? 300 : o.x, y = o.y || 474, m = o.X.length, n = o.X[0].length, k = o.U ? o.U[0].length : 0, r = o.U ? o.U.length : 0;
+  const gx = o.gx == null ? 60 : o.gx, gy = o.gy == null ? 48 : o.gy, ux = x + n * cw + gx, uy = y - gy - r * ch, nm = o.names || ['@X', '@U', '@X@U'], ns = o.ns || 32, ls = o.ls || 21, roles = o.roles || ['data', 'theta'];
+  const A = grid(x, y, o.X, { role: roles[0], cw, ch, s, lit: (i, j) => o.lit && i === o.lit[0] && j === o.lit[1] || o.pair && i === o.pair[0] && j === o.pair[2] }); if (nm[0]) F(x + n * cw / 2, y + m * ch + ns + 6, nm[0], { s: ns, a: 'middle' });
+  if (o.rows !== false) (o.rows || WHO).forEach((w, i) => { if (i < m) T(x - 16, A.cy(i) + 7, w, { s: ls, a: 'end' }); });
+  const goods = o.goods || GOODS; if (o.goods !== false) goods.slice(0, n).forEach((g, j) => T(A.cx(j), y - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  let B = null, C = null;
+  if (o.U) {
+    B = grid(ux, uy, o.U, { role: roles[1], cw, ch, s, lit: (i, j) => o.pair && j === o.pair[1] && i === o.pair[2] }); if (nm[1]) F(ux + k * cw + 18, uy + r * ch / 2 + ns * .35, nm[1], { s: ns });
+    if (o.goods !== false) goods.slice(0, r).forEach((g, i) => T(ux - 14, B.cy(i) + 7, g, { s: ls - 2, a: 'end', c: GREY }));
+    if (o.units !== false) (o.units || ['francs', 'kg']).slice(0, k).forEach((g, j) => T(B.cx(j), uy - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  }
+  if (o.res) {
+    o.res.forEach((q, i) => q.forEach((v, j) => cell(ux + j * cw, y + i * ch, cw, ch, v == null ? '' : v, { role: 'yhat', s, f: v == null ? WHITE : undefined, d: v == null ? '7 5' : undefined })));
+    C = { cx: j => ux + (j + .5) * cw, cy: i => y + (i + .5) * ch, right: ux + o.res[0].length * cw, bottom: y + o.res.length * ch }; if (nm[2]) F(ux + o.res[0].length * cw / 2, C.bottom + ns + 6, nm[2], { s: ns, a: 'middle' });
+  }
+  if (o.on) { const [i, j] = o.on; ring(x + 3, y + i * ch + 3, n * cw - 6, ch - 6); if (o.U) ring(ux + j * cw + 3, uy + 3, cw - 6, r * ch - 6); if (o.res) ring(ux + j * cw + 3, y + i * ch + 3, cw - 6, ch - 6); }
+  return { x, y, ux, uy, cw, ch, A, B, C, uright: ux + k * cw, xbottom: y + m * ch };
+}
+
+const PU = N.u.map(v => [v]), NONE = [[null], [null]], ALL = N.p.map(v => [v]), NM = ['@X', '@u', '@p'];
+
+part('vector', [
+  { title: 'Anna and Marco go shopping', clicks: 1, draw() {
+    task(BOTH);
+    WHO.forEach((w, i) => { const y = 230 + i * 230; icon(w.toLowerCase(), 150, y + 160, 170); T(150, y + 188, w, { s: 22, a: 'middle' }); GOODS.forEach((g, j) => { T(320 + j * 110, y + 36, g, { s: 20, a: 'middle', c: GREY }); cell(270 + j * 110, y + 48, 100, 66, N.X[i][j], { role: 'data', s: 32 }); }); });
+    note(700, 250, 480, 'Two purchases, the same price list. We could write two inner products.', { to: [590, 311], s: 24 });
+  } },
+
+  { title: 'The purchases as a matrix', clicks: 3, draw(c) {
+    task(BOTH); const f = falk({ X: N.X, names: ['@X', '', ''], on: c > 1 ? [1, 0] : undefined, lit: c > 1 ? [1, 0] : undefined });
+    if (c === 1) note(690, 420, 480, 'The purchases, one under the other: a **matrix**, a table of numbers. A row per purchase, a column per good.', { to: [f.A.right, 510], s: 24 });
+    if (c > 1) ring(f.x + 3, f.y + 3, f.cw - 6, 2 * f.ch - 6);
+    if (c === 2) note(690, 480, 480, 'Row 2, column 1: the jars of oil in Marco\u2019s purchase.', { to: [f.A.right, f.A.cy(1)], s: 24 });
+    if (c === 3) { F(690, 460, '@x_{21} = 2', { s: 40 }); note(690, 490, 480, 'First the row, then the column.', { to: [735, 472], s: 24 }); }
+  } },
+
+  { title: 'The prices as a column', clicks: 2, draw(c) {
+    task(BOTH); const f = falk({ X: N.X, U: PU, names: NM, res: c > 1 ? NONE : null });
+    if (c === 1) note(860, 250, 380, 'The prices as a column: a row per good, in the order of the columns of @X.', { to: [f.uright, 300], s: 24 });
+    if (c === 2) note(860, 470, 380, 'The result goes under @u and beside @X: an entry for each purchase.', { to: [f.C.right, f.C.cy(0)], s: 24 });
+  } },
+
+  { title: 'Row by row', clicks: 4, draw(c) {
+    const run = [20, 35, 75]; task(BOTH); const f = falk({ X: N.X, U: PU, names: NM, res: c < 4 ? [[run[c - 1]], [null]] : ALL, on: [c < 4 ? 0 : 1, 0], pair: c < 4 ? [0, 0, c - 1] : undefined });
+    if (c === 1) note(860, 440, 380, 'Anna\u2019s row and the column of prices, entry by entry: 2\u00a0\u00d7\u00a010\u00a0=\u00a020.', { to: [f.C.right, f.C.cy(0)], s: 24 });
+    if (c === 2) note(860, 440, 380, 'Plus 3 x 5: 35.', { to: [f.C.right, f.C.cy(0)], s: 24 });
+    if (c === 3) note(860, 440, 380, 'Plus 2 x 20: 75 francs, entry 1 of @p.', { to: [f.C.right, f.C.cy(0)], s: 24 });
+    if (c === 4) note(860, 510, 380, 'Marco\u2019s row times the prices: ' + sumOf(N.X[1], N.u) + ' francs, entry 2 of @p.', { to: [f.C.right, f.C.cy(1)], s: 24 });
+  } },
+
+  { title: 'The matrix-vector product', clicks: 2, draw(c) {
+    task(BOTH); const f = falk({ X: N.X, U: PU, names: NM, res: ALL, on: c > 1 ? [1, 0] : undefined }); F(60, 260, '@p = @X@u', { s: 46 });
+    if (c === 1) note(60, 290, 400, 'The **matrix-vector product**: all inner products at once.', { to: [130, 276], s: 24 });
+    if (c === 2) note(60, 290, 400, 'Entry @i of @p is row @i of @X times @u.', { to: [130, 276], s: 24 });
+  } },
+
+  { title: 'The sizes', clicks: 4, draw(c) {
+    const f = falk({ X: N.X, U: PU, names: NM, res: ALL, rows: false, goods: false, units: false });
+    rise(f.y, f.xbottom, f.x - 24, c > 1 ? '@m' : '2 rows', { left: true, s: 24 }); span(f.x, f.A.right, f.y - 18, c > 1 ? '@n' : '3 columns', { above: true, s: 24 });
+    rise(f.uy, f.uy + 3 * f.ch, f.uright + 60, c > 1 ? '@n' : '3 entries', { s: 24 }); rise(f.y, f.xbottom, f.uright + 60, c > 1 ? '@m' : '2 entries', { s: 24 });
+    if (c === 1) note(900, 130, 340, 'One price for each column of @X, one cost for each row.', { to: [f.uright + 60, f.uy], s: 24 });
+    if (c === 2) note(900, 130, 340, 'In general: @m rows and @n columns times @n entries give @m entries.', { to: [f.uright + 60, f.uy], s: 24 });
+    if (c > 2) { T(860, 270, '**The shop adds a fourth good. Anna and Marco stay. Which sizes fit?**', { s: 24, w: 380 }); vote(860, 344, 380, ['@X: 2 \u00d7 4,  @u: 4 entries', '@X: 3 \u00d7 3,  @u: 3 entries', '@X: 2 \u00d7 4,  @u: 3 entries'], { right: 0, show: c > 3, s: 24 }); }
+    if (c === 4) note(860, 550, 380, 'A fourth column in @X and a fourth price in @u. There are still two costs.', { s: 24 });
+  } },
+
+  { title: 'The names of the later days', clicks: 3, draw(c) {
+    const later = c > 1;
+    const f = falk({ X: N.X, U: PU, names: NM, res: ALL, rows: later ? ['example 1', 'example 2'] : WHO, goods: later ? ['feature 1', 'feature 2', 'feature 3'] : GOODS, units: later ? ['weights'] : ['francs'] });
+    if (c === 1) note(860, 250, 380, 'Our table: a row per purchase, a price per good, a cost per purchase.', { to: [f.uright, 266], s: 24 });
+    if (c === 2) note(860, 250, 380, 'The same table on the later days: a row per example, a **weight** per feature, a **prediction** per example.', { to: [f.uright, 266], s: 24 });
+    if (c === 3) note(860, 470, 380, 'There the right answers are known, and the computer looks for the weights that give them.', { to: [f.C.right, f.C.cy(0)], s: 24 });
+  } },
+]);
+
+}
+{
+const GOODS = N.goods, WHO = ['Anna', 'Marco'], DOT = ' \u00b7 ';
+const PRICES = 'A jar of oil costs 10 francs, a bunch of raisins 5 francs, a wooden stool 20 francs.';
+const ANNA = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools. **How many francs does she pay?**';
+const MARCO = PRICES + ' Marco buys 2 jars of oil and 2 bunches of raisins. **How many francs does he pay?**';
+const BOTH = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **How many francs does each of them pay?**';
+const WEIGH = 'A jar of oil costs 10 francs and weighs 9 kg, a bunch of raisins 5 francs and 2 kg, a wooden stool 20 francs and 7 kg. Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **What does each purchase cost, and how much does it weigh?**';
+const sumOf = (x, u) => x.map((v, i) => `${v}\u00a0\u00d7\u00a0${u[i]}`).join(' + ') + '\u00a0=\u00a0' + x.reduce((t, v, i) => t + v * u[i], 0);
+const colOf = (U, j) => U.map(r => r[j]);
+function falk(o) {
+  const cw = o.cw || 92, ch = o.ch || 62, s = o.s || 30, x = o.x == null ? 300 : o.x, y = o.y || 474, m = o.X.length, n = o.X[0].length, k = o.U ? o.U[0].length : 0, r = o.U ? o.U.length : 0;
+  const gx = o.gx == null ? 60 : o.gx, gy = o.gy == null ? 48 : o.gy, ux = x + n * cw + gx, uy = y - gy - r * ch, nm = o.names || ['@X', '@U', '@X@U'], ns = o.ns || 32, ls = o.ls || 21, roles = o.roles || ['data', 'theta'];
+  const A = grid(x, y, o.X, { role: roles[0], cw, ch, s, lit: (i, j) => o.lit && i === o.lit[0] && j === o.lit[1] || o.pair && i === o.pair[0] && j === o.pair[2] }); if (nm[0]) F(x + n * cw / 2, y + m * ch + ns + 6, nm[0], { s: ns, a: 'middle' });
+  if (o.rows !== false) (o.rows || WHO).forEach((w, i) => { if (i < m) T(x - 16, A.cy(i) + 7, w, { s: ls, a: 'end' }); });
+  const goods = o.goods || GOODS; if (o.goods !== false) goods.slice(0, n).forEach((g, j) => T(A.cx(j), y - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  let B = null, C = null;
+  if (o.U) {
+    B = grid(ux, uy, o.U, { role: roles[1], cw, ch, s, lit: (i, j) => o.pair && j === o.pair[1] && i === o.pair[2] }); if (nm[1]) F(ux + k * cw + 18, uy + r * ch / 2 + ns * .35, nm[1], { s: ns });
+    if (o.goods !== false) goods.slice(0, r).forEach((g, i) => T(ux - 14, B.cy(i) + 7, g, { s: ls - 2, a: 'end', c: GREY }));
+    if (o.units !== false) (o.units || ['francs', 'kg']).slice(0, k).forEach((g, j) => T(B.cx(j), uy - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  }
+  if (o.res) {
+    o.res.forEach((q, i) => q.forEach((v, j) => cell(ux + j * cw, y + i * ch, cw, ch, v == null ? '' : v, { role: 'yhat', s, f: v == null ? WHITE : undefined, d: v == null ? '7 5' : undefined })));
+    C = { cx: j => ux + (j + .5) * cw, cy: i => y + (i + .5) * ch, right: ux + o.res[0].length * cw, bottom: y + o.res.length * ch }; if (nm[2]) F(ux + o.res[0].length * cw / 2, C.bottom + ns + 6, nm[2], { s: ns, a: 'middle' });
+  }
+  if (o.on) { const [i, j] = o.on; ring(x + 3, y + i * ch + 3, n * cw - 6, ch - 6); if (o.U) ring(ux + j * cw + 3, uy + 3, cw - 6, r * ch - 6); if (o.res) ring(ux + j * cw + 3, y + i * ch + 3, cw - 6, ch - 6); }
+  return { x, y, ux, uy, cw, ch, A, B, C, uright: ux + k * cw, xbottom: y + m * ch };
+}
+
+const list = v => Array.isArray(v) ? v : null, still = (x, str) => T(x, 672, 'Still there from before: ' + str, { s: 18, c: GREY, w: 1230 - x });
+live('inner', { left: 780, fault: 420,
+  picture(v, s) {
+    if (!s.ran && s.k === 1) return; const x = list(v.purchase), u = list(s.k === 4 && s.ran ? v.short : v.prices), cw = 86, X0 = 880; if (!x || !u) return;
+    const line3 = (y, q, r, n) => { T(X0 - 12, y + 34, MONO(n), { s: 20, a: 'end' }); q.forEach((a, i) => cell(X0 + i * cw, y, cw, 52, a, { role: r, s: 26 })); };
+    range(3).forEach(i => T(X0 + (i + .5) * cw, 146, String(i), { s: 19, a: 'middle', c: GREY })); T(X0 - 12, 146, 'position', { s: 18, a: 'end', c: GREY });
+    line3(158, x, 'data', 'purchase'); line3(226, u, 'theta', s.k === 4 && s.ran ? 'short' : 'prices'); if (s.k === 4 && s.ran) ring(X0 + 2 * cw + 4, 230, cw - 8, 44);
+    const t = v['inner(purchase, prices)']; if (typeof t === 'number' && !(s.k === 4 && s.ran)) { line3(294, x.map((a, i) => a * u[i]), 'calc', 'products'); cell(X0 + 3 * cw + 14, 294, 80, 52, t, { role: 'yhat', s: 26 }); }
+  },
+});
+const stand = (v, U, R, names, x) => { const X = list(v.purchases); if (X) falk({ X, U, res: R, names, rows: false, goods: false, units: false, cw: 66, ch: 50, s: 25, x, y: 400, gx: 34, gy: 34, ns: 26 }); };
+live('matvec', { left: 760,
+  picture(v, s) { still(780, '`prices` and `inner`'); if (!s.ran && s.k === 1) return; const u = list(v.prices), p = list(v['matvec(purchases, prices)']); stand(v, s.k > 1 && u ? u.map(q => [q]) : null, p ? p.map(q => [q]) : null, ['@X', '@u', '@p'], 780); },
+});
+live('matmat', { left: 850,
+  picture(v, s) {
+    still(866, '`purchases`, `prices`, `inner`, `matvec`'); if (!s.ran && s.k === 1) return; const U = list(v['[list(r) for r in zip(prices, kilos)]']), R = list(v['[list(r) for r in XU]']), K = list(v['[[c] for c in matvec(purchases, kilos)]']), one = !R && U && K;
+    stand(v, one ? U.map(r => [r[1]]) : U, one ? K : R, one ? ['@X', '', ''] : ['@X', '@U', '@X@U'], 866);
+  },
+});
+
+}
+{
+const GOODS = N.goods, WHO = ['Anna', 'Marco'], DOT = ' \u00b7 ';
+const PRICES = 'A jar of oil costs 10 francs, a bunch of raisins 5 francs, a wooden stool 20 francs.';
+const ANNA = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools. **How many francs does she pay?**';
+const MARCO = PRICES + ' Marco buys 2 jars of oil and 2 bunches of raisins. **How many francs does he pay?**';
+const BOTH = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **How many francs does each of them pay?**';
+const WEIGH = 'A jar of oil costs 10 francs and weighs 9 kg, a bunch of raisins 5 francs and 2 kg, a wooden stool 20 francs and 7 kg. Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **What does each purchase cost, and how much does it weigh?**';
+const sumOf = (x, u) => x.map((v, i) => `${v}\u00a0\u00d7\u00a0${u[i]}`).join(' + ') + '\u00a0=\u00a0' + x.reduce((t, v, i) => t + v * u[i], 0);
+const colOf = (U, j) => U.map(r => r[j]);
+function falk(o) {
+  const cw = o.cw || 92, ch = o.ch || 62, s = o.s || 30, x = o.x == null ? 300 : o.x, y = o.y || 474, m = o.X.length, n = o.X[0].length, k = o.U ? o.U[0].length : 0, r = o.U ? o.U.length : 0;
+  const gx = o.gx == null ? 60 : o.gx, gy = o.gy == null ? 48 : o.gy, ux = x + n * cw + gx, uy = y - gy - r * ch, nm = o.names || ['@X', '@U', '@X@U'], ns = o.ns || 32, ls = o.ls || 21, roles = o.roles || ['data', 'theta'];
+  const A = grid(x, y, o.X, { role: roles[0], cw, ch, s, lit: (i, j) => o.lit && i === o.lit[0] && j === o.lit[1] || o.pair && i === o.pair[0] && j === o.pair[2] }); if (nm[0]) F(x + n * cw / 2, y + m * ch + ns + 6, nm[0], { s: ns, a: 'middle' });
+  if (o.rows !== false) (o.rows || WHO).forEach((w, i) => { if (i < m) T(x - 16, A.cy(i) + 7, w, { s: ls, a: 'end' }); });
+  const goods = o.goods || GOODS; if (o.goods !== false) goods.slice(0, n).forEach((g, j) => T(A.cx(j), y - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  let B = null, C = null;
+  if (o.U) {
+    B = grid(ux, uy, o.U, { role: roles[1], cw, ch, s, lit: (i, j) => o.pair && j === o.pair[1] && i === o.pair[2] }); if (nm[1]) F(ux + k * cw + 18, uy + r * ch / 2 + ns * .35, nm[1], { s: ns });
+    if (o.goods !== false) goods.slice(0, r).forEach((g, i) => T(ux - 14, B.cy(i) + 7, g, { s: ls - 2, a: 'end', c: GREY }));
+    if (o.units !== false) (o.units || ['francs', 'kg']).slice(0, k).forEach((g, j) => T(B.cx(j), uy - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  }
+  if (o.res) {
+    o.res.forEach((q, i) => q.forEach((v, j) => cell(ux + j * cw, y + i * ch, cw, ch, v == null ? '' : v, { role: 'yhat', s, f: v == null ? WHITE : undefined, d: v == null ? '7 5' : undefined })));
+    C = { cx: j => ux + (j + .5) * cw, cy: i => y + (i + .5) * ch, right: ux + o.res[0].length * cw, bottom: y + o.res.length * ch }; if (nm[2]) F(ux + o.res[0].length * cw / 2, C.bottom + ns + 6, nm[2], { s: ns, a: 'middle' });
+  }
+  if (o.on) { const [i, j] = o.on; ring(x + 3, y + i * ch + 3, n * cw - 6, ch - 6); if (o.U) ring(ux + j * cw + 3, uy + 3, cw - 6, r * ch - 6); if (o.res) ring(ux + j * cw + 3, y + i * ch + 3, cw - 6, ch - 6); }
+  return { x, y, ux, uy, cw, ch, A, B, C, uright: ux + k * cw, xbottom: y + m * ch };
+}
+
+const COST = N.XU.map(r => [r[0], null]), GAP = [[N.XU[0][0], N.XU[0][1]], [N.XU[1][0], null]], EMPTY2 = [[null, null], [null, null]];
+
+part('matrix', [
+  { title: 'What does a purchase weigh?', clicks: 1, draw() {
+    task(WEIGH); const f = falk({ X: N.X, U: N.U.map(r => [r[0]]), names: ['@X', '', ''], res: null });
+    colOf(N.U, 1).forEach((v, i) => cell(f.uright + 60, f.uy + i * f.ch, f.cw, f.ch, v, { role: 'theta', s: 30 })); T(f.uright + 60 + f.cw / 2, f.uy - 12, 'kg', { s: 19, a: 'middle', c: GREY });
+    note(960, 270, 280, 'A second number for each good: its kilograms.', { to: [f.uright + 60 + f.cw, 319], s: 24 });
+  } },
+
+  { title: 'Prices and kilograms', clicks: 2, draw(c) {
+    task(WEIGH); const f = falk({ X: N.X, U: N.U, names: ['@X', '@U', c > 1 ? '@X@U' : ''], res: c > 1 ? EMPTY2 : null });
+    if (c === 1) note(930, 330, 310, 'The prices and the kilograms, side by side: a matrix with two columns.', { to: [f.uright, 400], s: 24 });
+    if (c === 2) note(930, 470, 310, 'The result: a row per purchase, a column for the francs, a column for the kilograms.', { to: [f.C.right, f.C.cy(0)], s: 24 });
+  } },
+
+  { title: 'Column 1: the costs', clicks: 1, draw() {
+    task(WEIGH); const f = falk({ X: N.X, U: N.U, res: COST }); ring(f.ux + 3, f.uy + 3, f.cw - 6, 3 * f.ch - 6); ring(f.ux + 3, f.y + 3, f.cw - 6, 2 * f.ch - 6);
+    note(40, 260, 420, '@X times the prices, as before: 75 and 30 francs.', { to: [f.ux + 3, f.C.cy(0)], s: 24 });
+  } },
+
+  { title: 'Column 2: the kilograms', clicks: 3, draw(c) {
+    task(WEIGH); const f = falk({ X: N.X, U: N.U, res: c < 2 ? GAP : N.XU, on: c < 3 ? [c - 1, 1] : undefined }), w = colOf(N.U, 1);
+    if (c === 1) note(930, 440, 310, 'Anna\u2019s purchase weighs ' + sumOf(N.X[0], w) + ' kg.', { to: [f.C.right, f.C.cy(0)], s: 24 });
+    if (c === 2) note(930, 510, 310, 'Marco\u2019s purchase weighs ' + sumOf(N.X[1], w) + ' kg.', { to: [f.C.right, f.C.cy(1)], s: 24 });
+    if (c === 3) { ring(f.ux + 3, f.y + 3, 2 * f.cw - 6, f.ch - 6); note(930, 440, 310, 'A row of the result: the cost and the kilograms of a purchase.', { to: [f.C.right, f.C.cy(0)], s: 24 }); }
+  } },
+
+  { title: 'The matrix-matrix product', clicks: 4, draw(c) {
+    task(WEIGH); const f = falk({ X: N.X, U: N.U, res: N.XU, on: c > 1 ? [1, 1] : undefined });
+    if (c === 1) { F(60, 270, '@X@U', { s: 46 }); note(60, 300, 400, 'The **matrix-matrix product**: every row of @X with every column of @U.', { to: [90, 284], s: 24 }); }
+    if (c === 2) { F(60, 270, '(@X@U)_{ij}', { s: 46 }); note(60, 300, 400, 'Row @i, column @j: the inner product of row @i of @X and column @j of @U.', { to: [90, 284], s: 24 }); }
+    if (c > 2) { T(930, 250, '**What does the 22 mean in the shop?**', { s: 24, w: 310 }); vote(930, 330, 310, ['Marco\u2019s francs', 'Marco\u2019s kilograms', 'the kilograms of all raisins'], { right: 1, show: c > 3, s: 21 }); }
+    if (c > 3) note(930, 540, 310, 'Row 2 is Marco, column 2 the kilograms.', { to: [f.C.right, f.C.cy(1)], s: 24 });
+  } },
+
+  { title: 'The sizes', clicks: 3, draw(c) {
+    const f = falk({ X: N.X, U: N.U, res: N.XU, rows: false, goods: false, units: false }), g = c > 2;
+    rise(f.y, f.xbottom, f.x - 24, g ? '@m' : '2 rows', { left: true, s: 24 }); span(f.x, f.A.right, f.y - 18, g ? '@n' : '3 columns', { above: true, s: 24 });
+    rise(f.uy, f.uy + 3 * f.ch, f.uright + 60, g ? '@n' : '3 rows', { s: 24 }); span(f.ux, f.uright, f.uy - 18, g ? '@k' : '2 columns', { above: true, s: 24 });
+    if (c === 1) note(960, 130, 280, 'One row of @U for each column of @X.', { to: [f.uright + 60, f.uy], s: 24 });
+    if (c > 1) { F(60, 260, g ? '(@m \u00d7 @n) (@n \u00d7 @k)' : '(2 \u00d7 3) (3 \u00d7 2)', { s: 40 }); arrow([[336, 247], [392, 247]]); F(410, 260, g ? '@m \u00d7 @k' : '2 \u00d7 2', { s: 40 }); }
+    if (c === 2) note(60, 290, 400, 'The two inner numbers are equal. The two outer ones are the size of the result.', { to: [230, 274], s: 24 });
+    if (c === 3) note(60, 290, 400, 'The same in general.', { to: [230, 274], s: 24 });
+  } },
+
+  { title: 'The order of the factors', clicks: 2, draw(c) {
+    T(40, 98, '**Now** @U **stands on the left and** @X **on the right. Is** @U@X **the same as** @X@U**?**', { s: 24 });
+    const f = falk({ X: N.U, U: N.X, res: c > 1 ? N.UX : range(3).map(() => [null, null, null]), names: ['@U', '@X', '@U@X'], roles: ['theta', 'data'], on: c > 1 ? [0, 1] : undefined, rows: false, goods: false, units: false, y: 400, x: 200, ch: 58 });
+    if (c === 1) vote(800, 180, 360, ['yes, the same table', 'no, another table', 'it does not exist'], { right: 1, s: 24 });
+    if (c > 1) note(800, 316, 420, '48 = 10 \u00d7 3 + 9 \u00d7 2: the price of the oil times Anna\u2019s raisins, plus its kilograms times Marco\u2019s raisins. It has no meaning in the shop.', { to: [f.C.cx(1) + 20, f.y - 2], s: 24 });
+  } },
+]);
+
+}
+{
+const GOODS = N.goods, WHO = ['Anna', 'Marco'], DOT = ' \u00b7 ';
+const PRICES = 'A jar of oil costs 10 francs, a bunch of raisins 5 francs, a wooden stool 20 francs.';
+const ANNA = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools. **How many francs does she pay?**';
+const MARCO = PRICES + ' Marco buys 2 jars of oil and 2 bunches of raisins. **How many francs does he pay?**';
+const BOTH = PRICES + ' Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **How many francs does each of them pay?**';
+const WEIGH = 'A jar of oil costs 10 francs and weighs 9 kg, a bunch of raisins 5 francs and 2 kg, a wooden stool 20 francs and 7 kg. Anna buys 2 jars of oil, 3 bunches of raisins and 2 stools, Marco 2 jars of oil and 2 bunches of raisins. **What does each purchase cost, and how much does it weigh?**';
+const sumOf = (x, u) => x.map((v, i) => `${v}\u00a0\u00d7\u00a0${u[i]}`).join(' + ') + '\u00a0=\u00a0' + x.reduce((t, v, i) => t + v * u[i], 0);
+const colOf = (U, j) => U.map(r => r[j]);
+function falk(o) {
+  const cw = o.cw || 92, ch = o.ch || 62, s = o.s || 30, x = o.x == null ? 300 : o.x, y = o.y || 474, m = o.X.length, n = o.X[0].length, k = o.U ? o.U[0].length : 0, r = o.U ? o.U.length : 0;
+  const gx = o.gx == null ? 60 : o.gx, gy = o.gy == null ? 48 : o.gy, ux = x + n * cw + gx, uy = y - gy - r * ch, nm = o.names || ['@X', '@U', '@X@U'], ns = o.ns || 32, ls = o.ls || 21, roles = o.roles || ['data', 'theta'];
+  const A = grid(x, y, o.X, { role: roles[0], cw, ch, s, lit: (i, j) => o.lit && i === o.lit[0] && j === o.lit[1] || o.pair && i === o.pair[0] && j === o.pair[2] }); if (nm[0]) F(x + n * cw / 2, y + m * ch + ns + 6, nm[0], { s: ns, a: 'middle' });
+  if (o.rows !== false) (o.rows || WHO).forEach((w, i) => { if (i < m) T(x - 16, A.cy(i) + 7, w, { s: ls, a: 'end' }); });
+  const goods = o.goods || GOODS; if (o.goods !== false) goods.slice(0, n).forEach((g, j) => T(A.cx(j), y - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  let B = null, C = null;
+  if (o.U) {
+    B = grid(ux, uy, o.U, { role: roles[1], cw, ch, s, lit: (i, j) => o.pair && j === o.pair[1] && i === o.pair[2] }); if (nm[1]) F(ux + k * cw + 18, uy + r * ch / 2 + ns * .35, nm[1], { s: ns });
+    if (o.goods !== false) goods.slice(0, r).forEach((g, i) => T(ux - 14, B.cy(i) + 7, g, { s: ls - 2, a: 'end', c: GREY }));
+    if (o.units !== false) (o.units || ['francs', 'kg']).slice(0, k).forEach((g, j) => T(B.cx(j), uy - 12, g, { s: ls - 2, a: 'middle', c: GREY }));
+  }
+  if (o.res) {
+    o.res.forEach((q, i) => q.forEach((v, j) => cell(ux + j * cw, y + i * ch, cw, ch, v == null ? '' : v, { role: 'yhat', s, f: v == null ? WHITE : undefined, d: v == null ? '7 5' : undefined })));
+    C = { cx: j => ux + (j + .5) * cw, cy: i => y + (i + .5) * ch, right: ux + o.res[0].length * cw, bottom: y + o.res.length * ch }; if (nm[2]) F(ux + o.res[0].length * cw / 2, C.bottom + ns + 6, nm[2], { s: ns, a: 'middle' });
+  }
+  if (o.on) { const [i, j] = o.on; ring(x + 3, y + i * ch + 3, n * cw - 6, ch - 6); if (o.U) ring(ux + j * cw + 3, uy + 3, cw - 6, r * ch - 6); if (o.res) ring(ux + j * cw + 3, y + i * ch + 3, cw - 6, ch - 6); }
+  return { x, y, ux, uy, cw, ch, A, B, C, uright: ux + k * cw, xbottom: y + m * ch };
+}
+
+const list = v => Array.isArray(v) ? v : null, still = (x, str) => T(x, 672, 'Still there from before: ' + str, { s: 18, c: GREY, w: 1230 - x });
+live('inner', { left: 780, fault: 420,
+  picture(v, s) {
+    if (!s.ran && s.k === 1) return; const x = list(v.purchase), u = list(s.k === 4 && s.ran ? v.short : v.prices), cw = 86, X0 = 880; if (!x || !u) return;
+    const line3 = (y, q, r, n) => { T(X0 - 12, y + 34, MONO(n), { s: 20, a: 'end' }); q.forEach((a, i) => cell(X0 + i * cw, y, cw, 52, a, { role: r, s: 26 })); };
+    range(3).forEach(i => T(X0 + (i + .5) * cw, 146, String(i), { s: 19, a: 'middle', c: GREY })); T(X0 - 12, 146, 'position', { s: 18, a: 'end', c: GREY });
+    line3(158, x, 'data', 'purchase'); line3(226, u, 'theta', s.k === 4 && s.ran ? 'short' : 'prices'); if (s.k === 4 && s.ran) ring(X0 + 2 * cw + 4, 230, cw - 8, 44);
+    const t = v['inner(purchase, prices)']; if (typeof t === 'number' && !(s.k === 4 && s.ran)) { line3(294, x.map((a, i) => a * u[i]), 'calc', 'products'); cell(X0 + 3 * cw + 14, 294, 80, 52, t, { role: 'yhat', s: 26 }); }
+  },
+});
+const stand = (v, U, R, names, x) => { const X = list(v.purchases); if (X) falk({ X, U, res: R, names, rows: false, goods: false, units: false, cw: 66, ch: 50, s: 25, x, y: 400, gx: 34, gy: 34, ns: 26 }); };
+live('matvec', { left: 760,
+  picture(v, s) { still(780, '`prices` and `inner`'); if (!s.ran && s.k === 1) return; const u = list(v.prices), p = list(v['matvec(purchases, prices)']); stand(v, s.k > 1 && u ? u.map(q => [q]) : null, p ? p.map(q => [q]) : null, ['@X', '@u', '@p'], 780); },
+});
+live('matmat', { left: 850,
+  picture(v, s) {
+    still(866, '`purchases`, `prices`, `inner`, `matvec`'); if (!s.ran && s.k === 1) return; const U = list(v['[list(r) for r in zip(prices, kilos)]']), R = list(v['[list(r) for r in XU]']), K = list(v['[[c] for c in matvec(purchases, kilos)]']), one = !R && U && K;
+    stand(v, one ? U.map(r => [r[1]]) : U, one ? K : R, one ? ['@X', '', ''] : ['@X', '@U', '@X@U'], 866);
+  },
+});
+
+}
+</script>
+</body>
+</html>

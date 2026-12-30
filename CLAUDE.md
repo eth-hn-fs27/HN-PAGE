@@ -1,0 +1,39 @@
+# CLAUDE.md : HN-PAGE, the course website of the Heilbronn microcredential, spring 2027 (PUBLIC)
+
+`https://github.com/eth-hn-fs27/HN-PAGE`, branch `main`, live at https://eth-hn-fs27.github.io/HN-PAGE/ .
+Built on 2026-12-30 from the code of the site of CAS BMAI (`eth-bmai-fs27/BMAI-PAGE`, commit `9daf4d5`), with single days in
+place of weekends. What is where and the commands: `README.md`.
+
+- This repository is PUBLIC, so this file is world-readable: no internal notes, no address of the timetable's spreadsheet, no
+  names of participants or staff, no personal data.
+- All content is one typed array, `src/data/days.ts`. Several sessions edit it: `git pull` and `git diff` first, commit with
+  explicit paths.
+- The timetable of the course comes first: a change of a topic or an hour goes there, then into `days.ts`. Days 1 to 3 are
+  settled and on the site; days 4 and 5 show their topics and the line "The agenda of this day is not out yet."
+- The site links exercises only, never a solution.
+- Everything in `public/` except `favicon.svg` is a copy. The original is changed and committed in its repository, then
+  `bash scripts/copy-materials.sh copy <name>` is run and the copies are committed. `<name>` picks the lines of its table;
+  without it every line is copied, also what somebody else has committed and not finished.
+- Publish in one go: `git status --short` is empty here, `git pull --rebase`, then copy, edit, `npm run build`, commit, push.
+  A change that is already there belongs to somebody who is publishing.
+- `exercises` of a day: an empty list gives the links of its agenda their colours and the rows their "Details" buttons;
+  entries add coloured chips on the rows of the same `time` and the list from easy to hard below.
+- A page to click through opens at its live coding with `#live` (`#live1` where it has several).
+- After a push: `bash scripts/copy-materials.sh live <name>`, and the changed page opened in a browser.
+
+## Pages of Day 1
+
+Sketches in review, copies from `d1-lecture-material`.
+
+| Page | Topic |
+|---|---|
+| `public/viz/d1/square-root/` | Introduction to programming in Python |
+| `public/viz/d1/two-puzzles/` | Python constructs |
+| `public/viz/d1/products/` | Vectors, matrices, and linear algebra |
+| `public/viz/d1/way-to-work/` | Statistics for AI |
+
+## Maintenance contract
+
+- This file says how the site works, updated in the same commit as the change.
+- Every subdirectory with work of its own carries its own CLAUDE.md with this same contract, including this rule.
+- Concrete: real file names, identifiers, commands.

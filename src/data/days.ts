@@ -1,0 +1,252 @@
+import type { CourseDay } from '../types';
+import { COURSE } from './course';
+
+/**
+ * Single source of truth for the content of the five days: one object per day,
+ * with its agenda, its materials and its coding exercises. The calendar and its
+ * export follow from it.
+ *
+ * WHERE IT COMES FROM
+ * - Days 1 to 3: the timetable of the course, read on 30 December 2026. These three
+ *   days are settled. A change of a topic or an hour goes there first, then here.
+ * - Days 4 and 5: the topics of the course page of ETH Zurich Campus Heilbronn, read
+ *   on 27 December 2026. Their agendas are not out yet, so the site shows none.
+ */
+
+/**
+ * Name of a public repository in this iteration's GitHub organisation, e.g.
+ * 'd1-cx-public'. A typo is a dead link at runtime, not a build error, so paste
+ * names, do not type them.
+ */
+export type PublicRepo = string;
+
+/** Direct file link into a public repo. GitHub serves it as plain content. */
+export const raw = (repo: PublicRepo, path: string): string =>
+  `https://raw.githubusercontent.com/${COURSE.org}/${repo}/main/${path}`;
+
+/** Notebook in a public repo, opened in Google Colab. */
+export const colab = (repo: PublicRepo, path: string, branch = 'main'): string =>
+  `https://colab.research.google.com/github/${COURSE.org}/${repo}/blob/${branch}/${path}`;
+
+/** File shown in GitHub's own viewer. */
+export const github = (repo: PublicRepo, path: string): string =>
+  `https://github.com/${COURSE.org}/${repo}/blob/main/${path}`;
+
+/**
+ * Placeholder for material that is not uploaded yet. Renders greyed out as
+ * "Soon" instead of a link.
+ */
+export const SOON = '#';
+
+/**
+ * Files this site serves itself, from public/. Decks and visualizations are
+ * built in private repositories, so the site carries copies of them, and the
+ * browser saves a file of the same origin instead of opening it. BASE_URL keeps
+ * the links right under the /HN-PAGE/ subpath.
+ */
+const served = (path: string): string => `${import.meta.env.BASE_URL}${path}`;
+
+/** A lecture deck, public/slides/d<n>/<file>. */
+export const deck = (n: number, file: string): string => served(`slides/d${n}/${file}`);
+
+/** A page to click through, the folder public/viz/d<n>/<name>/. '#live' opens it at its live coding. */
+export const viz = (n: number, name: string, page = 'index.html'): string =>
+  served(`viz/d${n}/${name}/${page}`);
+
+/** An exercise Colab cannot carry (a browser game, a local notebook), public/exercises/d<n>/<file>. */
+export const exercise = (n: number, file: string): string => served(`exercises/d${n}/${file}`);
+
+export const days: CourseDay[] = [
+  {
+    id: 'd1',
+    number: 1,
+    block: 1,
+    title: 'Programming foundations',
+    theme: 'Python, classes, linear algebra, statistics',
+    dateISO: '2027-03-01',
+    summary:
+      'The day starts from the beginning: what a program is, then Python. Linear algebra and statistics follow in code.',
+    // The pages are copies, made by scripts/copy-materials.sh: sketches in review.
+    agenda: [
+      {
+        time: '09:00',
+        title: 'Introduction to programming in Python',
+        type: 'lecture',
+        links: [
+          {
+            label: 'The square root of 47',
+            url: viz(1, 'square-root'),
+            description:
+              'An old method for the square root: guess, check, correct, repeat. Each step becomes a line of Python.',
+          },
+          {
+            label: 'Live coding: the square root',
+            url: viz(1, 'square-root', 'index.html#live'),
+            description:
+              'The whole program, written and run in the browser step by step, with nothing to install.',
+          },
+        ],
+      },
+      {
+        time: '09:30',
+        title: 'Python constructs',
+        type: 'lecture',
+        links: [
+          {
+            label: 'The cat and Diophantus',
+            url: viz(1, 'two-puzzles'),
+            description:
+              'How heavy is the cat, and how old is Diophantus? Two puzzles that need functions, lists and loops.',
+          },
+          {
+            label: 'Live coding: the age of Diophantus',
+            url: viz(1, 'two-puzzles', 'index.html#live'),
+            description: 'A list, a loop and a function, written and run step by step.',
+          },
+        ],
+      },
+      { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
+      { time: '10:30', title: 'Programming in Python', type: 'exercise' },
+      { time: '11:30', title: 'Classes', type: 'lecture' },
+      { time: '12:00', title: 'Lunch break, until 13:00', type: 'break' },
+      {
+        time: '13:00',
+        title: 'Vectors, matrices, and linear algebra',
+        type: 'lecture',
+        links: [
+          {
+            label: 'Anna and Marco go shopping',
+            url: viz(1, 'products'),
+            description:
+              'What do two purchases cost, and how much do they weigh? The inner product, the matrix-vector product and the matrix-matrix product.',
+          },
+          {
+            label: 'Live coding: the three products',
+            url: viz(1, 'products', 'index.html#live1'),
+            description:
+              'Each product written as a loop, then with NumPy. This is the first of three live codings; the menu of the page leads to the others.',
+          },
+        ],
+      },
+      { time: '14:00', title: 'Classes and linear algebra', type: 'exercise' },
+      {
+        time: '15:00',
+        title: 'Statistics for AI: averages, variances, and correlations',
+        type: 'lecture',
+        links: [
+          {
+            label: 'Train or car?',
+            url: viz(1, 'way-to-work'),
+            description:
+              'Five days to work by train, five by car, and the same average. The variance shows the difference, the correlation what the drive has to do with the traffic jam.',
+          },
+          {
+            label: 'Live coding: the way to work',
+            url: viz(1, 'way-to-work', 'index.html#live'),
+            description: 'Average and variance as Python functions, then the same with NumPy.',
+          },
+        ],
+      },
+      { time: '15:30', title: 'Coffee break, until 16:00', type: 'break' },
+      { time: '16:00', title: 'Statistics', type: 'exercise' },
+      { time: '17:00', title: 'End of the day', type: 'break' },
+    ],
+    resources: [
+      { group: 'Visualizations', label: 'Python: the square root of 47', url: viz(1, 'square-root') },
+      { group: 'Visualizations', label: 'Python: the cat and Diophantus', url: viz(1, 'two-puzzles') },
+      {
+        group: 'Visualizations',
+        label: 'Linear algebra: Anna and Marco go shopping',
+        url: viz(1, 'products'),
+      },
+      { group: 'Visualizations', label: 'Statistics: train or car?', url: viz(1, 'way-to-work') },
+    ],
+    // Empty: no notebook is out yet. The links above get their colours and descriptions.
+    exercises: [],
+  },
+  {
+    id: 'd2',
+    number: 2,
+    block: 1,
+    title: 'How models learn',
+    theme: 'Neural networks, empirical risk minimization, gradient descent, PyTorch, coding agents',
+    dateISO: '2027-03-02',
+    agenda: [
+      { time: '09:00', title: 'Neural networks', type: 'lecture' },
+      {
+        time: '09:30',
+        title: 'Empirical risk minimization; gradient descent, part 1',
+        type: 'lecture',
+      },
+      { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
+      { time: '10:30', title: 'Neural networks, gradient descent', type: 'exercise' },
+      { time: '11:30', title: 'Gradient descent, part 2', type: 'lecture' },
+      { time: '12:00', title: 'Lunch break, until 13:00', type: 'break' },
+      { time: '13:00', title: 'Training neural networks with PyTorch', type: 'lecture' },
+      { time: '14:00', title: 'PyTorch', type: 'exercise' },
+      { time: '15:00', title: 'Claude Code and coding agents', type: 'lecture' },
+      { time: '15:30', title: 'Coffee break, until 16:00', type: 'break' },
+      { time: '16:00', title: 'Kaggle competition with Claude Code', type: 'exercise' },
+      { time: '17:00', title: 'End of the day', type: 'break' },
+    ],
+    resources: [],
+  },
+  {
+    id: 'd3',
+    number: 3,
+    block: 1,
+    title: 'Validation',
+    theme:
+      'Statistical and information-theoretic validation, uncertainty quantification, out-of-distribution detection',
+    dateISO: '2027-03-03',
+    agenda: [
+      { time: '09:00', title: 'Statistical validation', type: 'lecture' },
+      {
+        time: '09:30',
+        title: 'Information theory; maximum entropy distributions',
+        type: 'lecture',
+      },
+      { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
+      { time: '10:30', title: 'Minimum description length', type: 'lecture' },
+      { time: '11:00', title: 'Entropy, description length', type: 'exercise' },
+      { time: '11:30', title: 'Information-theoretic model validation', type: 'lecture' },
+      { time: '12:00', title: 'Lunch break, until 13:00', type: 'break' },
+      { time: '13:00', title: 'Uncertainty quantification; Bayesian methods', type: 'lecture' },
+      { time: '14:00', title: 'Bayesian neural networks', type: 'exercise' },
+      { time: '15:00', title: 'Information-theoretic active learning', type: 'lecture' },
+      { time: '15:30', title: 'Coffee break, until 16:00', type: 'break' },
+      {
+        time: '16:00',
+        title: 'Lightweight uncertainty quantification; out-of-distribution detection',
+        type: 'lecture',
+      },
+      { time: '16:30', title: 'Out-of-distribution detection', type: 'exercise' },
+      { time: '17:00', title: 'End of the day', type: 'break' },
+    ],
+    resources: [],
+  },
+  {
+    id: 'd4',
+    number: 4,
+    block: 2,
+    title: 'Foundation models',
+    theme: 'Large language models, vision transformers, validation of foundation models',
+    dateISO: '2027-03-22',
+    agenda: [],
+    resources: [],
+  },
+  {
+    id: 'd5',
+    number: 5,
+    block: 2,
+    title: 'Agents',
+    theme: 'Reinforcement learning, agentic AI, reasoning models, validation of agents',
+    dateISO: '2027-03-23',
+    agenda: [],
+    resources: [],
+  },
+];
+
+export const getDay = (id: string): CourseDay | undefined => days.find((d) => d.id === id);
+
+export const daysOfBlock = (block: number): CourseDay[] => days.filter((d) => d.block === block);
