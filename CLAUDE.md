@@ -29,6 +29,7 @@ Sketches in review, copies from `d1-lecture-material`.
 |---|---|
 | `public/viz/d1/square-root/` | Introduction to programming in Python |
 | `public/viz/d1/two-puzzles/` | Python constructs |
+| `public/viz/d1/achilles-and-tortoise/` | Classes |
 | `public/viz/d1/products/` | Vectors, matrices, and linear algebra |
 | `public/viz/d1/way-to-work/` | Statistics for AI |
 

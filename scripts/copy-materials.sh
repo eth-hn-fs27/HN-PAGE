@@ -15,6 +15,7 @@ SITE=HN-PAGE
 TABLE='
 d1-lecture-material  1-introduction-to-python/square-root/index.html  HN-PAGE  public/viz/d1/square-root/index.html
 d1-lecture-material  2-python-constructs/two-puzzles/index.html       HN-PAGE  public/viz/d1/two-puzzles/index.html
+d1-lecture-material  3-classes/achilles-and-tortoise/index.html       HN-PAGE  public/viz/d1/achilles-and-tortoise/index.html
 d1-lecture-material  4-linear-algebra/products/index.html             HN-PAGE  public/viz/d1/products/index.html
 d1-lecture-material  5-statistics/way-to-work/index.html              HN-PAGE  public/viz/d1/way-to-work/index.html
 '

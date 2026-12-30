@@ -107,7 +107,24 @@ export const days: CourseDay[] = [
       },
       { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
       { time: '10:30', title: 'Programming in Python', type: 'exercise' },
-      { time: '11:30', title: 'Classes', type: 'lecture' },
+      {
+        time: '11:30',
+        title: 'Classes',
+        type: 'lecture',
+        links: [
+          {
+            label: 'Achilles and the tortoise',
+            url: viz(1, 'achilles-and-tortoise'),
+            description:
+              'Plato, Aristotle and an old riddle: does Achilles ever catch up with the tortoise? Two runners, one class.',
+          },
+          {
+            label: 'Live coding: the race',
+            url: viz(1, 'achilles-and-tortoise', 'index.html#live'),
+            description: 'The class, the two runners and the race, second by second.',
+          },
+        ],
+      },
       { time: '12:00', title: 'Lunch break, until 13:00', type: 'break' },
       {
         time: '13:00',
@@ -154,6 +171,11 @@ export const days: CourseDay[] = [
     resources: [
       { group: 'Visualizations', label: 'Python: the square root of 47', url: viz(1, 'square-root') },
       { group: 'Visualizations', label: 'Python: the cat and Diophantus', url: viz(1, 'two-puzzles') },
+      {
+        group: 'Visualizations',
+        label: 'Classes: Achilles and the tortoise',
+        url: viz(1, 'achilles-and-tortoise'),
+      },
       {
         group: 'Visualizations',
         label: 'Linear algebra: Anna and Marco go shopping',
