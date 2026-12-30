@@ -338,7 +338,7 @@ function collect() {
   PAGE.parts.forEach((p, i) => {
     if (PAGE.only && p.first) no = p.first - 1;
     const add = (s, k) => SCREENS.push(Object.assign({ part: i, k, key: p.id + '.' + k }, s));
-    add({ kind: 'sep', title: p.name, clicks: 1, draw: () => separator(p, i) }, 0);
+    add({ kind: 'sep', title: p.name, clicks: 1, enter() { if (p.kind === 'live') startPython(); }, draw: () => separator(p, i) }, 0);
     if (p.kind === 'live') liveScreens(p).forEach((s, k) => add(s, k + 1));
     else (p.slides || []).forEach((s, k) => add(Object.assign({ kind: 'slide', no: ++no }, s), k + 1));
   });
@@ -513,7 +513,7 @@ function startPython() {
       w.onerror = e => stop(e.message || 'the worker failed');
       w.onmessage = e => {
         const m = e.data;
-        if (m.type === 'ready') { clearTimeout(timer); PY.state = 'ready'; PY.version = m.version; tell(); done(true); }
+        if (m.type === 'ready') { clearTimeout(timer); PY.state = 'ready'; PY.version = m.version; PY.ready = Promise.resolve(true); tell(); done(true); }   // after the minute too
         else if (m.type === 'fail') { clearTimeout(timer); stop(m.error); }
         else { const f = PY.wait[m.id]; delete PY.wait[m.id]; if (f) f(m.error ? Object.assign({}, EMPTY, { error: m.error }) : JSON.parse(m.result)); }
       };
@@ -521,6 +521,15 @@ function startPython() {
     } catch (e) { stop(String(e.message || e)); }
   });
 }
+let FETCHED = false;
+function fetchPython() {
+  if (FETCHED || PY.state !== 'idle' || new URLSearchParams(location.search).has('offline')) return;
+  FETCHED = true;
+  const get = (name, as) => fetch(PAGE.pyodide + name).then(r => r[as || 'arrayBuffer']()).catch(() => null);
+  ['pyodide.js', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip'].forEach(name => get(name));
+  get('pyodide-lock.json', 'json').then(lock => lock && (PAGE.packages || []).forEach(p => get(lock.packages[p].file_name)));
+}
+['click', 'keydown'].forEach(what => window.addEventListener(what, fetchPython));
 function stopPython() {
   const all = Object.values(PY.wait); PY.worker.terminate(); PY.wait = {}; PY.ready = null; PY.state = 'idle'; startPython();
   all.forEach(f => f(Object.assign({}, EMPTY, { error: 'Stopped: the cell did not come to an end.' })));
