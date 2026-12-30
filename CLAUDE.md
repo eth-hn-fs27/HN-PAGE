@@ -23,7 +23,7 @@ place of weekends. What is where and the commands: `README.md`.
 
 ## Pages of Day 1
 
-Sketches in review, copies from `d1-lecture-material`.
+Copies from `d1-lecture-material`.
 
 | Page | Topic |
 |---|---|

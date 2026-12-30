@@ -808,7 +808,7 @@ part('race', [
     task(RACE); const s = 22, u = s * .602, call = code(40, 150, 640, 'achilles = Runner(0, 10)', { s, nums: false }); T(40 + 640 - 12, 150 + 32, 'the call', { s: 17, a: 'end', c: GREY });
     const k = listing('race', { y: 262, s, w: 640, lit: [[1, 1], [2, 2], [3, 4], [6, 8]][c - 1] }), from = i => 54 + i * u, to_ = i => 84 + i * u; if (c === 2 || c === 3) [[18.5, 25.5], [22, 32.5]].forEach(([p, q]) => arrow([[from(p), call.bottom - 4], [to_(q), k.cy(2) - 13]], { c: HOT, w: 3 }));
     const on = c > 2, f = card(760, 400, { can: true, w: 270, who: on ? 'achilles' : null, position: on ? 0 : null, speed: on ? 10 : null, name: on ? 'achilles' : null }); if (c === 3) ring(f.x + 8, f.line(0) - 20, f.w - 16, 66); if (c === 4) ring(f.x + 8, f.line(2) - 16, f.w - 16, 32);
-    if (c === 1) note(730, 180, 500, 'The file `race.py`. `class` and a name: the idea of a runner, and in Python we write it ourselves.', { to: [k.right, k.cy(1)], s: 24 });
+    if (c === 1) note(730, 180, 500, 'The file `race.py`: the idea of a runner. In Python we write the idea ourselves, after the word `class`.', { to: [k.right, k.cy(1)], s: 24 });
     if (c === 2) note(730, 180, 500, '`__init__` runs by itself whenever a runner is made. The two values of the call arrive in `start` and `speed`.', { to: [k.right, k.cy(2)], s: 24 });
     if (c === 3) note(730, 180, 500, '`self` is the new runner. The values it keeps are its **attributes**.', { to: [k.right, k.cy(3)], s: 24 });
     if (c === 4) note(730, 180, 500, 'What a runner can do. A function in a class is a **method**.', { to: [k.right, k.cy(6)], s: 24 });

@@ -66,7 +66,7 @@ export const days: CourseDay[] = [
     dateISO: '2027-03-01',
     summary:
       'The day starts from the beginning: what a program is, then Python. Linear algebra and statistics follow in code.',
-    // The pages are copies, made by scripts/copy-materials.sh: sketches in review.
+    // The pages are copies, made by scripts/copy-materials.sh.
     agenda: [
       {
         time: '09:00',
