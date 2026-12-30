@@ -20,6 +20,9 @@ place of weekends. What is where and the commands: `README.md`.
   entries add coloured chips on the rows of the same `time` and the list from easy to hard below.
 - A page to click through opens at its live coding with `#live` (`#live1` where it has several).
 - After a push: `bash scripts/copy-materials.sh live <name>`, and the changed page opened in a browser.
+- A deployment that stays "queued" without an error waits for one of GitHub's machines: look for an incident of Actions at
+  https://www.githubstatus.com and leave the run alone, because a new push cancels it. The first deployment waited from
+  18:50 to 23:18 UTC on 2026-12-30, then took half a minute.
 
 ## Pages of Day 1
 
