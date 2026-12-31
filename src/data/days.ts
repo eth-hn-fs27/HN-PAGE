@@ -362,7 +362,19 @@ export const days: CourseDay[] = [
     theme: 'Large language models, vision transformers, validation of foundation models',
     dateISO: '2027-03-22',
     agenda: [
-      { time: '09:00', title: 'Attention mechanisms', type: 'lecture' },
+      {
+        time: '09:00',
+        title: 'Attention mechanisms',
+        type: 'lecture',
+        links: [
+          {
+            label: 'A cat, a duck and a fish',
+            url: viz(4, 'wuggish'),
+            description:
+              'A sentence in a made-up language: every word looks for the words that fit it. This becomes the attention matrix, and then the whole attention mechanism.',
+          },
+        ],
+      },
       { time: '09:30', title: 'Transformers', type: 'lecture' },
       { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
       { time: '10:30', title: 'Large language models, part 1', type: 'lecture' },
@@ -381,7 +393,15 @@ export const days: CourseDay[] = [
       { time: '16:30', title: '', type: 'exercise' },
       { time: '17:00', title: 'End of the day', type: 'break' },
     ],
-    resources: [],
+    resources: [
+      {
+        group: 'Visualizations',
+        label: 'Attention: a cat, a duck and a fish',
+        url: viz(4, 'wuggish'),
+      },
+    ],
+    // Empty: no notebook is out yet. The links above get their colours and descriptions.
+    exercises: [],
   },
   {
     id: 'd5',

@@ -49,6 +49,14 @@ Copies from `d2-lecture-material`.
 | `public/viz/d2/one-minute-ahead/` | Training neural networks with PyTorch |
 | `public/viz/d2/agent-at-work/` | Claude Code and coding agents |
 
+## Pages of Day 4
+
+Copies from `d4-lecture-material`.
+
+| Page | Topic |
+|---|---|
+| `public/viz/d4/wuggish/` | Attention mechanisms |
+
 ## Maintenance contract
 
 - This file says how the site works, updated in the same commit as the change.

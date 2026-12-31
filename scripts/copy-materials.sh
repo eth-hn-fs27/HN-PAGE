@@ -23,6 +23,7 @@ d2-lecture-material  2-empirical-risk-and-gradient-descent/boxes-for-tomorrow/in
 d2-lecture-material  3-gradient-descent-part-2/map-of-guesses/index.html  HN-PAGE  public/viz/d2/map-of-guesses/index.html
 d2-lecture-material  4-pytorch/one-minute-ahead/index.html  HN-PAGE  public/viz/d2/one-minute-ahead/index.html
 d2-lecture-material  5-coding-agents/agent-at-work/index.html  HN-PAGE  public/viz/d2/agent-at-work/index.html
+d4-lecture-material  1-attention/wuggish/index.html  HN-PAGE  public/viz/d4/wuggish/index.html
 '
 
 cd "$(dirname "$0")/../.."
