@@ -24,6 +24,19 @@ d2-lecture-material  3-gradient-descent-part-2/map-of-guesses/index.html  HN-PAG
 d2-lecture-material  4-pytorch/one-minute-ahead/index.html  HN-PAGE  public/viz/d2/one-minute-ahead/index.html
 d2-lecture-material  5-coding-agents/agent-at-work/index.html  HN-PAGE  public/viz/d2/agent-at-work/index.html
 d4-lecture-material  1-attention/wuggish/index.html  HN-PAGE  public/viz/d4/wuggish/index.html
+d5-lecture-material  2-reasoning-models/shell-game/page/index.html  HN-PAGE  public/viz/d5/shell-game/index.html
+d5-lecture-material  3-agentic-ai/spy-game/page/index.html  HN-PAGE  public/viz/d5/stolen-recipe/index.html
+d5-lecture-material  3-agentic-ai/agents/page/index.html  HN-PAGE  public/viz/d5/inside-the-robot/index.html
+d5-lecture-material  4-distributed-training/parallel-linear-algebra/sketch/index.html  HN-PAGE  public/viz/d5/reply-all/index.html
+d5-lecture-material  4-distributed-training/large-scale-computers/sketch/index.html  HN-PAGE  public/viz/d5/laundry-room/index.html
+d5-lecture-material  4-distributed-training/parallel-regression/sketch/index.html  HN-PAGE  public/viz/d5/one-board-two-children/index.html
+d5-lecture-material  4-distributed-training/parallel-training/sketch/index.html  HN-PAGE  public/viz/d5/please-find-attached/index.html
+d5-lecture-material  2-reasoning-models/shell-game/notebook/shell_game.ipynb  d5-cx-public  shell-game/shell_game.ipynb
+d5-lecture-material  2-reasoning-models/shell-game/notebook/shell_game_solutions.ipynb  d5-cx-public  shell-game/shell_game_solutions.ipynb
+d5-lecture-material  3-agentic-ai/agents/notebook/stolen_recipe.ipynb  d5-cx-public  stolen-recipe/stolen_recipe.ipynb
+d5-lecture-material  3-agentic-ai/agents/notebook/stolen_recipe_solutions.ipynb  d5-cx-public  stolen-recipe/stolen_recipe_solutions.ipynb
+d5-lecture-material  3-agentic-ai/agents/notebook/hotel.py  d5-cx-public  stolen-recipe/hotel.py
+d5-lecture-material  3-agentic-ai/agents/notebook/hotel_drawing.json  d5-cx-public  stolen-recipe/hotel_drawing.json
 '
 
 cd "$(dirname "$0")/../.."

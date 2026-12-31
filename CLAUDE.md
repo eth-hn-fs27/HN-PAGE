@@ -57,6 +57,16 @@ Copies from `d4-lecture-material`.
 |---|---|
 | `public/viz/d4/wuggish/` | Attention mechanisms |
 
+## Pages of Day 5
+
+Copies from `d5-lecture-material`. The two notebooks stand in `d5-cx-public`; the same table of `scripts/copy-materials.sh` copies them there.
+
+| Page | Topic |
+|---|---|
+| `public/viz/d5/shell-game/` | Reasoning models |
+| `public/viz/d5/stolen-recipe/`, `inside-the-robot/` | Agentic AI |
+| `public/viz/d5/reply-all/`, `laundry-room/`, `one-board-two-children/`, `please-find-attached/` | Distributed training across GPUs |
+
 ## Maintenance contract
 
 - This file says how the site works, updated in the same commit as the change.

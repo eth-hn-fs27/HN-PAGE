@@ -413,18 +413,134 @@ export const days: CourseDay[] = [
     agenda: [
       { time: '09:00', title: 'Post-training of foundation models: RLHF', type: 'lecture' },
       { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
-      { time: '10:30', title: 'Reasoning models', type: 'lecture' },
+      {
+        time: '10:30',
+        title: 'Reasoning models',
+        type: 'lecture',
+        links: [
+          {
+            label: 'The shell game',
+            url: viz(5, 'shell-game'),
+            description:
+              'Which cup hides the ball? A robot imitates people who mostly guess. Then a small program checks its answers, and it learns to think before it answers.',
+          },
+        ],
+      },
       { time: '11:00', title: '', type: 'exercise' },
-      { time: '11:30', title: 'Agentic AI', type: 'lecture' },
+      {
+        time: '11:30',
+        title: 'Agentic AI',
+        type: 'lecture',
+        links: [
+          {
+            label: 'The stolen recipe: a game',
+            url: viz(5, 'stolen-recipe'),
+            description:
+              'A robot spy looks for a stolen fondue recipe in a hotel. Play the spy yourself, then watch a language model do it.',
+          },
+          {
+            label: 'Inside the robot',
+            url: viz(5, 'inside-the-robot'),
+            description:
+              'We open the robot spy of the game: a language model that reads and writes, and a program that looks, asks and acts. Then the same agent with mail and calendar, and its code.',
+          },
+        ],
+      },
       { time: '12:00', title: 'Lunch break, until 13:00', type: 'break' },
-      { time: '13:00', title: 'Distributed training across GPUs', type: 'lecture' },
+      {
+        time: '13:00',
+        title: 'Distributed training across GPUs',
+        type: 'lecture',
+        links: [
+          {
+            label: 'Reply all',
+            url: viz(5, 'reply-all'),
+            description:
+              'What does an e-mail to all colleagues cost? An inner product, then a matrix product, cut into pieces for many computers.',
+          },
+          {
+            label: 'The laundry room',
+            url: viz(5, 'laundry-room'),
+            description:
+              'A laundry room explains a supercomputer: what it computes at once, how the numbers travel, how a job gets its turn, and what it costs.',
+          },
+          {
+            label: 'One board, two children',
+            url: viz(5, 'one-board-two-children'),
+            description:
+              'How many minutes does each part of a cupboard take? Linear regression with gradient descent, cut into pieces for 24 computers.',
+          },
+          {
+            label: 'Please find attached',
+            url: viz(5, 'please-find-attached'),
+            description:
+              'An assistant learns to write e-mails. Its network is trained on many computers: copies that add their gradients in a ring, and layers on an assembly line.',
+          },
+        ],
+      },
       { time: '14:00', title: '', type: 'exercise' },
       { time: '15:00', title: 'Validation of agents', type: 'lecture' },
       { time: '15:30', title: 'Coffee break, until 16:00', type: 'break' },
       { time: '16:00', title: '', type: 'exercise' },
       { time: '17:00', title: 'End of the day', type: 'break' },
     ],
-    resources: [],
+    resources: [
+      {
+        group: 'Visualizations',
+        label: 'Reasoning models: the shell game',
+        url: viz(5, 'shell-game'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Agentic AI: the stolen recipe, a game',
+        url: viz(5, 'stolen-recipe'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Agentic AI: inside the robot',
+        url: viz(5, 'inside-the-robot'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Distributed training: reply all',
+        url: viz(5, 'reply-all'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Distributed training: the laundry room',
+        url: viz(5, 'laundry-room'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Distributed training: one board, two children',
+        url: viz(5, 'one-board-two-children'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Distributed training: please find attached',
+        url: viz(5, 'please-find-attached'),
+      },
+    ],
+    exercises: [
+      {
+        time: '11:00',
+        title: 'The shell game',
+        summary:
+          'Train the robot of the lecture to think, four tasks: write the check of its answers, compute the weights of its texts, put them into the loss, fill in one round of the training.',
+        url: colab('d5-cx-public', 'shell-game/shell_game.ipynb'),
+        level: 'easy',
+        rank: 1,
+      },
+      {
+        time: '14:00',
+        title: 'The stolen recipe: build an agent',
+        summary:
+          'Build the robot spy of the game with a small language model, three tasks: write the four steps of its loop, take something away and look at what the robot does, write a mission of your own.',
+        url: colab('d5-cx-public', 'stolen-recipe/stolen_recipe.ipynb'),
+        level: 'easy',
+        rank: 2,
+      },
+    ],
   },
 ];
 
