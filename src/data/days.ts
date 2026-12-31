@@ -7,10 +7,9 @@ import { COURSE } from './course';
  * export follow from it.
  *
  * WHERE IT COMES FROM
- * - Days 1 to 3: the timetable of the course, read on 30 December 2026. These three
- *   days are settled. A change of a topic or an hour goes there first, then here.
- * - Days 4 and 5: the topics of the course page of ETH Zurich Campus Heilbronn, read
- *   on 27 December 2026. Their agendas are not out yet, so the site shows none.
+ * The timetable of the course, read on 31 December 2026: a change of a topic or an
+ * hour goes there first, then here. The coding hours of days 4 and 5 have no topic
+ * in it yet, so their title is empty and their rows say "CX".
  */
 
 /**
@@ -356,7 +355,21 @@ export const days: CourseDay[] = [
     title: 'Foundation models',
     theme: 'Large language models, vision transformers, validation of foundation models',
     dateISO: '2027-03-22',
-    agenda: [],
+    agenda: [
+      { time: '09:00', title: 'Large language models', type: 'lecture' },
+      { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
+      { time: '10:30', title: 'Mixture of experts and efficient inference', type: 'lecture' },
+      { time: '11:00', title: '', type: 'exercise' },
+      { time: '11:30', title: 'Vision transformers', type: 'lecture' },
+      { time: '12:00', title: 'Lunch break, until 13:00', type: 'break' },
+      { time: '13:00', title: 'Validation of foundation models', type: 'lecture' },
+      { time: '14:00', title: '', type: 'exercise' },
+      { time: '15:00', title: 'Tabular foundation models', type: 'lecture' },
+      { time: '15:30', title: 'Coffee break, until 16:00', type: 'break' },
+      { time: '16:00', title: 'Distributed training across GPUs', type: 'lecture' },
+      { time: '16:30', title: '', type: 'exercise' },
+      { time: '17:00', title: 'End of the day', type: 'break' },
+    ],
     resources: [],
   },
   {
@@ -366,7 +379,20 @@ export const days: CourseDay[] = [
     title: 'Agents',
     theme: 'Reinforcement learning, agentic AI, reasoning models, validation of agents',
     dateISO: '2027-03-23',
-    agenda: [],
+    agenda: [
+      { time: '09:00', title: 'Reinforcement learning', type: 'lecture' },
+      { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
+      { time: '10:30', title: 'Post-training of foundation models: RLHF', type: 'lecture' },
+      { time: '11:00', title: '', type: 'exercise' },
+      { time: '11:30', title: 'Agentic AI', type: 'lecture' },
+      { time: '12:00', title: 'Lunch break, until 13:00', type: 'break' },
+      { time: '13:00', title: 'Reasoning models', type: 'lecture' },
+      { time: '14:00', title: '', type: 'exercise' },
+      { time: '15:00', title: 'Validation of agents', type: 'lecture' },
+      { time: '15:30', title: 'Coffee break, until 16:00', type: 'break' },
+      { time: '16:00', title: '', type: 'exercise' },
+      { time: '17:00', title: 'End of the day', type: 'break' },
+    ],
     resources: [],
   },
 ];

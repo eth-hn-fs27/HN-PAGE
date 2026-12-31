@@ -8,8 +8,9 @@ place of weekends. What is where and the commands: `README.md`.
   names of participants or staff, no personal data.
 - All content is one typed array, `src/data/days.ts`. Several sessions edit it: `git pull` and `git diff` first, commit with
   explicit paths.
-- The timetable of the course comes first: a change of a topic or an hour goes there, then into `days.ts`. Days 1 to 3 are
-  settled and on the site; days 4 and 5 show their topics and the line "The agenda of this day is not out yet."
+- The timetable of the course comes first: a change of a topic or an hour goes there, then into `days.ts`. The agendas of all
+  five days are on the site since 31 December 2026. The coding hours of days 4 and 5 have no topic in the timetable yet: their
+  `title` is empty and the row says "CX".
 - The site links exercises only, never a solution.
 - Everything in `public/` except `favicon.svg` is a copy. The original is changed and committed in its repository, then
   `bash scripts/copy-materials.sh copy <name>` is run and the copies are committed. `<name>` picks the lines of its table;

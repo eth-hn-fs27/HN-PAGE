@@ -10,6 +10,7 @@ export type SessionType =
 export interface Session {
   /** Its start, e.g. '09:00'. */
   time: string;
+  /** Empty for a coding hour that has no topic yet: its row says "CX". */
   title: string;
   type: SessionType;
   /** Optional single link for this session, e.g. one notebook opened in Colab. */

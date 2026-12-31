@@ -90,7 +90,7 @@ export function ScheduleTable({
       <div className="schedule">
         {sessions.map((s, i) => {
           // Coding exercises are prefixed with "CX" to match the course convention.
-          const title = s.type === 'exercise' ? `CX ${s.title}` : s.title;
+          const title = s.type === 'exercise' ? `CX ${s.title}`.trim() : s.title;
           // PDFs and notebooks are offered as a download rather than opened in
           // the browser viewer. This applies to the chips below as well as the
           // title, so a deck saves the same way whether it is reached from here
