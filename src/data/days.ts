@@ -202,13 +202,19 @@ export const days: CourseDay[] = [
             label: 'The carrier’s fee',
             url: viz(2, 'carriers-fee'),
             description:
-              'What does it cost to send a purchase home? The rule of a carrier becomes a neural network, a new rule one with one layer more.',
+              'First a refresher on prices and weights. Then the fee of a carrier becomes a neural network, and curves of everyday life get networks of their own.',
           },
           {
-            label: 'Live coding: the carrier’s network',
+            label: 'Optional live coding: the carrier’s network',
             url: viz(2, 'carriers-fee', 'index.html#live'),
             description:
               'Both networks with NumPy, written and run in the browser step by step.',
+          },
+          {
+            label: 'Optional live coding: pandas',
+            url: viz(2, 'carriers-fee', 'index.html#tables'),
+            description:
+              'From a file to a table, from the table to a matrix, and back to a file: what the exercises need.',
           },
         ],
       },
@@ -218,10 +224,10 @@ export const days: CourseDay[] = [
         type: 'lecture',
         links: [
           {
-            label: 'Boxes for tomorrow',
+            label: 'The grasshopper and the chocolate shop',
             url: viz(2, 'boxes-for-tomorrow'),
             description:
-              'How many boxes of chocolates does the shop of a museum order? A guess, its empirical risk, and a grasshopper that looks for the lowest point of a landscape.',
+              'A grasshopper looks for the lowest point of a landscape. Then it finds out how many boxes of chocolates the shop of a museum has to order.',
           },
           {
             label: 'Live coding: the grasshopper',
@@ -242,10 +248,10 @@ export const days: CourseDay[] = [
             label: 'A map of guesses',
             url: viz(2, 'map-of-guesses'),
             description:
-              'The jump of the grasshopper with two numbers on a map, then with five numbers for the shop of the museum.',
+              'The shop of the museum with two days and two numbers, on a map. Then with six days and five numbers.',
           },
           {
-            label: 'Live coding: gradient descent',
+            label: 'Optional live coding: gradient descent',
             url: viz(2, 'map-of-guesses', 'index.html#live'),
             description:
               'The code of the grasshopper, now with vectors.',
@@ -292,7 +298,7 @@ export const days: CourseDay[] = [
       },
       {
         group: 'Visualizations',
-        label: 'Empirical risk and gradient descent: boxes for tomorrow',
+        label: 'Empirical risk and gradient descent: the grasshopper and the chocolate shop',
         url: viz(2, 'boxes-for-tomorrow'),
       },
       {
