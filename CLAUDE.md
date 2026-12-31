@@ -36,6 +36,18 @@ Copies from `d1-lecture-material`.
 | `public/viz/d1/products/` | Vectors, matrices, and linear algebra |
 | `public/viz/d1/way-to-work/` | Statistics for AI |
 
+## Pages of Day 2
+
+Copies from `d2-lecture-material`.
+
+| Page | Topic |
+|---|---|
+| `public/viz/d2/carriers-fee/` | Neural networks |
+| `public/viz/d2/boxes-for-tomorrow/` | Empirical risk minimization; gradient descent, part 1 |
+| `public/viz/d2/map-of-guesses/` | Gradient descent, part 2 |
+| `public/viz/d2/one-minute-ahead/` | Training neural networks with PyTorch |
+| `public/viz/d2/agent-at-work/` | Claude Code and coding agents |
+
 ## Maintenance contract
 
 - This file says how the site works, updated in the same commit as the change.

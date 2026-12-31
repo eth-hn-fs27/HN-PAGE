@@ -1,0 +1,1325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+<title>Training neural networks with PyTorch</title>
+<style>
+html, body { margin: 0; height: 100%; background: #fff; color: #222; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+#room { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+svg { display: block; }
+.field { position: absolute; box-sizing: border-box; margin: 0; padding: 0 12px; border: 0; border-radius: 4px; background: none; font: 700 30px "Helvetica Neue", Helvetica, Arial, sans-serif; user-select: text; -webkit-user-select: text; }
+.field:focus { outline: 5px solid #ffe27a; outline-offset: 1px; }
+.hint { position: absolute; padding: 4px 10px; background: #ffe27a; border-radius: 4px; font-size: 20px; white-space: nowrap; }
+#bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-top: 2px solid #222; }
+button, select { font: inherit; font-size: 15px; padding: 6px 12px; border: 2px solid #222; background: #fff; color: #222; border-radius: 6px; white-space: nowrap; }
+button:disabled { opacity: .35; }
+#parts { display: flex; gap: 4px; }
+#parts button { border-color: #b4bcc4; padding: 6px 9px; }
+#parts button.on { border-color: #222; background: #ffe27a; }
+#parts button.opens { margin-left: 18px; }
+#jump { flex: 0 1 190px; min-width: 130px; }
+#next { background: #222; color: #fff; min-width: 76px; }
+#pos { flex: 1 0 200px; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.cell, .out, .under { position: absolute; margin: 0; box-sizing: border-box; font-family: Menlo, Consolas, monospace; white-space: pre; tab-size: 4; }
+.cell { background: #f4f6f8; border: 2px solid #222; border-radius: 4px; padding: 9px 12px; color: #222; resize: none; overflow: auto; user-select: text; -webkit-user-select: text; }
+/* one cell for a whole session: the letters stand in .under, comments grey, the lines of this step yellow; the cell over it is clear */
+.under { background: #f4f6f8; border: 2px solid #222; border-radius: 4px; padding: 9px 12px; overflow: hidden; }
+.under div { height: 1lh; margin: 0 -12px; padding: 0 12px; }
+.under .new { background: #ffe27a; }
+.under .hash { color: #66707a; }
+.cell.clear { background: none; border-color: transparent; color: transparent; caret-color: #222; }
+.out .past { color: #66707a; }
+.chip:hover rect { fill: #e9edf0; }
+.out { font-size: 18px; line-height: 25px; padding: 6px 2px 6px 12px; border-left: 5px solid #169a83; overflow: auto; }
+.out.bad { border-color: #cc0000; color: #a00000; white-space: pre-wrap; }
+.fault { position: absolute; font: 18px/22px Menlo, Consolas, monospace; color: #a00000; white-space: pre-wrap; }
+.run { position: absolute; font-size: 18px; padding: 5px 16px; }
+.py { position: absolute; font-size: 17px; line-height: 18px; color: #66707a; }
+body.sheet { display: block; height: auto; overflow: visible; }
+.tile { display: inline-block; vertical-align: top; margin: 0 8px 8px 0; font-size: 13px; line-height: 18px; }
+.tile > div { position: relative; overflow: hidden; outline: 1px solid #b4bcc4; }
+.host { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+@media (max-width: 1000px) { #parts { display: none; } }
+@media (max-width: 640px) { #pos, #full { display: none; } #jump { flex: 1; min-width: 0; } }
+</style>
+</head>
+<body>
+<div id="room"><div id="stage"></div></div>
+<div id="bar"><div id="parts"></div><select id="jump" aria-label="Slide"></select><span id="pos"></span><button id="full">Full screen</button><button id="back">Back</button><button id="next">Next</button></div>
+<script>
+'use strict';
+const PAGE = {"title": "Training neural networks with PyTorch", "parts": [{"id": "problem", "name": "The competition", "short": "Competition", "what": "A trading firm publishes one minute of a crypto market per row. Where does the price move next?", "first": 1}, {"id": "method", "name": "The method", "short": "Method", "what": "A neural network with three layers, its loss, its gradients, its step.", "first": 8}, {"id": "code", "name": "The method in PyTorch", "short": "PyTorch", "what": "The same method in Python, line by line, as in the notebook.", "first": 12}, {"id": "kaggle", "name": "The score", "short": "Score", "what": "What Kaggle does with the predictions, and what a score means.", "first": 25}], "only": false};
+const N = {"walk": [99.68, 99.66, 99.64, 99.58, 99.79, 99.99, 100.06, 99.95, 99.72, 99.48, 99.5, 99.45, 99.35, 99.41, 99.63, 99.71, 99.9, 99.84, 99.94, 99.72, 99.62, 99.83, 99.9, 99.92, 100.15, 100.3, 100.5, 100.19, 100.35, 100.56, 100.68, 100.92, 100.74, 100.91, 100.95, 101.16, 101.25, 101.35, 101.17, 101.14, 101], "minute": 26, "public": [12.5, 8.1, 6.4, 3.9, 10.3], "secret": 780, "features": 785, "y": -0.31, "prediction": -0.25, "minutes": 525886, "train": 420708, "valid": 105178, "test": 538150, "layers": [785, 256, 64, 1], "parameters": 217729, "lr": 0.001, "batch": 4096, "batches": 103, "epochs": 4, "submission": [0.12, -0.18, 0.22, -0.28], "batch_yhat": [0.1, -0.2, 0.3, 0.1, 0.2], "batch_y": [0.3, -0.1, -0.2, 0.2, 0.4], "pearson": {"yhat": [0.12, -0.18, 0.22, -0.28, 0.12, 0.12], "y": [0.31, -0.09, 0.31, -0.59, 0.41, -0.29], "yhat_mean": 0.02, "y_mean": 0.01, "ours": {"name": "ours", "steps": [1.0, -2.0, 2.0, -3.0, 1.0, 1.0], "products": [3.0, 2.0, 6.0, 18.0, 4.0, -3.0], "sum": 30.0, "score": 0.75}, "moves": [3.0, -1.0, 3.0, -6.0, 4.0, -3.0], "largest": 40.0, "best": {"name": "exact", "steps": [1.5, -0.5, 1.5, -3.0, 2.0, -1.5], "products": [4.5, 0.5, 4.5, 18.0, 8.0, 4.5], "sum": 40.0, "score": 1.0}, "none": {"name": "no link", "steps": [2, 1, -3, 1, 1, -2], "products": [6.0, -1.0, -9.0, -6.0, 4.0, 6.0], "sum": 0.0, "score": 0.0}, "opposite": {"name": "opposite", "steps": [-1.5, 0.5, -1.5, 3.0, -2.0, 1.5], "products": [-4.5, -0.5, -4.5, -18.0, -8.0, -4.5], "sum": -40.0, "score": -1.0}}, "teams": 1091, "per_day": 5, "score_public": 0.03746, "score_private": 0.06073, "rank": 411, "board": [[1, 0.13959], [10, 0.10706], [100, 0.08705], [411, 0.06073], [500, 0.05494]], "batch_squares": [0.04, 0.01, 0.25, 0.01, 0.04]};
+const ICONS = {"bagel": {"box": [1.9, 5.9, 96.2, 90.2], "svg": "<path d=\"M92,51 C92,72.54 73.2,90 50,90 C26.8,90 8,72.54 8,51 C8,29.46 26.8,12 50,12 C73.2,12 92,29.46 92,51 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M92,51 C92,72.54 73.2,90 50,90 C26.8,90 8,72.54 8,51 C8,29.46 26.8,12 50,12 C73.2,12 92,29.46 92,51 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M92,51 C92,72.54 73.2,90 50,90 C26.8,90 8,72.54 8,51 C8,29.46 26.8,12 50,12 C73.2,12 92,29.46 92,51 Z\" fill=\"#efad32\"/><path d=\"M9.5,58 C14,78 30,90 50,90 C70,90 86,78 90.5,58 C82,73 68,80 50,80 C32,80 18,73 9.5,58 Z\" fill=\"#8e5400\"/><path d=\"M65.5,49 C65.5,55.9 58.56,61.5 50,61.5 C41.44,61.5 34.5,55.9 34.5,49 C34.5,42.1 41.44,36.5 50,36.5 C58.56,36.5 65.5,42.1 65.5,49 Z\" fill=\"#8e5400\"/><path d=\"M62.5,51 C62.5,56.3 56.9,60.6 50,60.6 C43.1,60.6 37.5,56.3 37.5,51 C37.5,45.7 43.1,41.4 50,41.4 C56.9,41.4 62.5,45.7 62.5,51 Z\" fill=\"#ffffff\"/><path d=\"M27.22,37.3 C28.03,38.27 27.26,40.27 25.48,41.76 C23.7,43.25 21.6,43.67 20.78,42.7 C19.97,41.73 20.74,39.73 22.52,38.24 C24.3,36.75 26.4,36.33 27.22,37.3 Z\" fill=\"#ffffff\"/><path d=\"M38.95,23.56 C39.38,24.76 37.97,26.37 35.79,27.16 C33.61,27.95 31.49,27.63 31.05,26.44 C30.62,25.24 32.03,23.63 34.21,22.84 C36.39,22.05 38.51,22.37 38.95,23.56 Z\" fill=\"#ffffff\"/><path d=\"M56.18,21.37 C56.07,22.63 54.11,23.49 51.8,23.29 C49.49,23.09 47.71,21.9 47.82,20.63 C47.93,19.37 49.89,18.51 52.2,18.71 C54.51,18.91 56.29,20.1 56.18,21.37 Z\" fill=\"#ffffff\"/><path d=\"M72.64,29.1 C72,30.2 69.86,30.15 67.85,28.99 C65.84,27.83 64.73,26 65.36,24.9 C66,23.8 68.14,23.85 70.15,25.01 C72.16,26.17 73.27,28 72.64,29.1 Z\" fill=\"#ffffff\"/><path d=\"M81.7,45.22 C80.73,46.03 78.73,45.26 77.24,43.48 C75.75,41.7 75.33,39.6 76.3,38.78 C77.27,37.97 79.27,38.74 80.76,40.52 C82.25,42.3 82.67,44.4 81.7,45.22 Z\" fill=\"#ffffff\"/><path d=\"M79.64,56.9 C80.27,58 79.16,59.83 77.15,60.99 C75.14,62.15 73,62.2 72.36,61.1 C71.73,60 72.84,58.17 74.85,57.01 C76.86,55.85 79,55.8 79.64,56.9 Z\" fill=\"#ffffff\"/><path d=\"M27.44,60.41 C26.71,61.45 24.58,61.21 22.68,59.88 C20.78,58.55 19.83,56.63 20.56,55.59 C21.29,54.55 23.42,54.79 25.32,56.12 C27.22,57.45 28.17,59.37 27.44,60.41 Z\" fill=\"#ffffff\"/><path d=\"M42.06,71.09 C41.73,72.31 39.65,72.82 37.4,72.22 C35.16,71.62 33.61,70.14 33.94,68.91 C34.27,67.69 36.35,67.18 38.6,67.78 C40.84,68.38 42.39,69.86 42.06,71.09 Z\" fill=\"#ffffff\"/><path d=\"M65.06,68.91 C65.39,70.14 63.84,71.62 61.6,72.22 C59.35,72.82 57.27,72.31 56.94,71.09 C56.61,69.86 58.16,68.38 60.4,67.78 C62.65,67.18 64.73,67.69 65.06,68.91 Z\" fill=\"#ffffff\"/>"}, "soda": {"box": [18.9, 1.9, 62.2, 97.2], "svg": "<path d=\"M33,13 L67,13 L75,25 L75,81 L67,93 L33,93 L25,81 L25,25 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M67.5,13 C67.5,15.76 59.67,18 50,18 C40.33,18 32.5,15.76 32.5,13 C32.5,10.24 40.33,8 50,8 C59.67,8 67.5,10.24 67.5,13 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,13 L67,13 L75,25 L75,81 L67,93 L33,93 L25,81 L25,25 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M67.5,13 C67.5,15.76 59.67,18 50,18 C40.33,18 32.5,15.76 32.5,13 C32.5,10.24 40.33,8 50,8 C59.67,8 67.5,10.24 67.5,13 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,13 L67,13 L75,25 L25,25 Z\" fill=\"#717b86\"/><path d=\"M25,81 L75,81 L67,93 L33,93 Z\" fill=\"#717b86\"/><path d=\"M25,25 L75,25 L75,81 L25,81 Z\" fill=\"#ec4b7c\"/><path d=\"M64,25 L75,25 L75,81 L64,81 Z\" fill=\"#b42a5e\"/><path d=\"M25,60 C35,44 44,44 52,52 C60,60 67,58 75,44 L75,57 C67,71 59,73 50,65 C42,57 34,59 25,73 Z\" fill=\"#ffffff\"/><path d=\"M67.5,13 C67.5,15.76 59.67,18 50,18 C40.33,18 32.5,15.76 32.5,13 C32.5,10.24 40.33,8 50,8 C59.67,8 67.5,10.24 67.5,13 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,12.6 C55,13.59 52.76,14.4 50,14.4 C47.24,14.4 45,13.59 45,12.6 C45,11.61 47.24,10.8 50,10.8 C52.76,10.8 55,11.61 55,12.6 Z\" fill=\"#15191e\"/><path d=\"M32.5,30 L32.5,41\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "coffee": {"box": [12.9, 1.4, 74.2, 97.7], "svg": "<path d=\"M24,29 L76,29 L69,88 Q68.4,93 63,93 L37,93 Q31.6,93 31,88 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M23,19 L77,19 C79.21,19 81,20.79 81,23 L81,26 C81,28.21 79.21,30 77,30 L23,30 C20.79,30 19,28.21 19,26 L19,23 C19,20.79 20.79,19 23,19 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27,20 L30,10 Q30.8,7.5 34,7.5 L66,7.5 Q69.2,7.5 70,10 L73,20 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24,29 L76,29 L69,88 Q68.4,93 63,93 L37,93 Q31.6,93 31,88 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M23,19 L77,19 C79.21,19 81,20.79 81,23 L81,26 C81,28.21 79.21,30 77,30 L23,30 C20.79,30 19,28.21 19,26 L19,23 C19,20.79 20.79,19 23,19 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27,20 L30,10 Q30.8,7.5 34,7.5 L66,7.5 Q69.2,7.5 70,10 L73,20 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24,29 L76,29 L69,88 Q68.4,93 63,93 L37,93 Q31.6,93 31,88 Z\" fill=\"#5b9aed\"/><path d=\"M65,30 L76,29 L69,88 Q68.4,93 63,93 L58,93 Z\" fill=\"#1f5fc0\"/><path d=\"M26.6,47 L73.4,47 L70.6,73 L29.4,73 Z\" fill=\"#ffffff\"/><path d=\"M58.14,54.91 C60.13,58.1 58.1,62.96 53.6,65.77 C49.11,68.58 43.85,68.27 41.86,65.09 C39.87,61.9 41.9,57.04 46.4,54.23 C50.89,51.42 56.15,51.73 58.14,54.91 Z\" fill=\"#1f5fc0\"/><path d=\"M43,64.5 C48,63.5 51.5,56.5 57,55.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27,20 L30,10 Q30.8,7.5 34,7.5 L66,7.5 Q69.2,7.5 70,10 L73,20 Z\" fill=\"#4a545e\"/><path d=\"M23,19 L77,19 C79.21,19 81,20.79 81,23 L81,26 C81,28.21 79.21,30 77,30 L23,30 C20.79,30 19,28.21 19,26 L19,23 C19,20.79 20.79,19 23,19 Z\" fill=\"#4a545e\"/><path d=\"M24,30 L76,30\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"2.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,14 L47,14\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "apple": {"box": [3.9, 1.6, 92.2, 97.5], "svg": "<path d=\"M50,33 C42,24 10,22 10,54 C10,76 26,93 38,93 C44,93 46,90 50,90 C54,90 56,93 62,93 C74,93 90,76 90,54 C90,22 58,24 50,33 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,35 C49,25 50,17 54,10\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"16.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,24 C58,11 71,7 82,10 C80,22 68,29 55,24 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,33 C42,24 10,22 10,54 C10,76 26,93 38,93 C44,93 46,90 50,90 C54,90 56,93 62,93 C74,93 90,76 90,54 C90,22 58,24 50,33 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,35 C49,25 50,17 54,10\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"11.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,24 C58,11 71,7 82,10 C80,22 68,29 55,24 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,33 C42,24 10,22 10,54 C10,76 26,93 38,93 C44,93 46,90 50,90 C54,90 56,93 62,93 C74,93 90,76 90,54 C90,22 58,24 50,33 Z\" fill=\"#34dbb9\"/><path d=\"M77,31 C86,36 90,44 90,54 C90,76 74,93 62,93 C58,93 56,91.6 54,90.8 C72,86 84,62 77,31 Z\" fill=\"#0b6e5c\"/><path d=\"M50,35 C49,25 50,17 54,10\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"4.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,24 C58,11 71,7 82,10 C80,22 68,29 55,24 Z\" fill=\"#0b6e5c\"/><path d=\"M60,21 C65,16 70,13.5 76,12.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,55 C20,45 24,38 31,35.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "muffin": {"box": [3.4, 2.9, 93.2, 96.2], "svg": "<path d=\"M20,56 C6,54 6,36 20,34 C20,18 38,9 50,9 C62,9 80,18 80,34 C94,36 94,54 80,56 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19,55 L81,55 L72.5,89 Q71.4,93 67,93 L33,93 Q28.6,93 27.5,89 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,56 C6,54 6,36 20,34 C20,18 38,9 50,9 C62,9 80,18 80,34 C94,36 94,54 80,56 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19,55 L81,55 L72.5,89 Q71.4,93 67,93 L33,93 Q28.6,93 27.5,89 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19,55 L81,55 L72.5,89 Q71.4,93 67,93 L33,93 Q28.6,93 27.5,89 Z\" fill=\"#8242b7\"/><path d=\"M29.5,58 L35.5,90.5\" fill=\"none\" stroke=\"#d7b3ff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M43.2,58 L45.2,90.5\" fill=\"none\" stroke=\"#d7b3ff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M56.8,58 L54.8,90.5\" fill=\"none\" stroke=\"#d7b3ff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M70.5,58 L64.5,90.5\" fill=\"none\" stroke=\"#d7b3ff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,56 C6,54 6,36 20,34 C20,18 38,9 50,9 C62,9 80,18 80,34 C94,36 94,54 80,56 Z\" fill=\"#d7b3ff\"/><path d=\"M21,55 L79,55\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"2.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"34\" cy=\"40\" r=\"5.2\" fill=\"#8242b7\"/><circle cx=\"52\" cy=\"27\" r=\"5.2\" fill=\"#8242b7\"/><circle cx=\"68\" cy=\"41\" r=\"5.2\" fill=\"#8242b7\"/><circle cx=\"50\" cy=\"46\" r=\"5.2\" fill=\"#8242b7\"/><path d=\"M27,30 C29,23 35,18 42,16.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "receipt": {"box": [9.9, 18.9, 74.2, 80.2], "svg": "<path d=\"M16,25 L78,25 L78,93 L70.25,87 L62.5,93 L54.75,87 L47,93 L39.25,87 L31.5,93 L23.75,87 L16,93 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M16,25 L78,25 L78,93 L70.25,87 L62.5,93 L54.75,87 L47,93 L39.25,87 L31.5,93 L23.75,87 L16,93 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M16,25 L78,25 L78,93 L70.25,87 L62.5,93 L54.75,87 L47,93 L39.25,87 L31.5,93 L23.75,87 L16,93 Z\" fill=\"#ffffff\"/><path d=\"M24,33 L45,33\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M63,33 L70,33\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24,41.5 L39,41.5\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M63,41.5 L70,41.5\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M23,50 L71,50\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "envelope": {"box": [8.9, 44.9, 82.2, 54.2], "svg": "<path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#ffffff\"/><path d=\"M17.5,90.5 L41,71 M82.5,90.5 L59,71\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M16,53 L50,76 L84,53 Z\" fill=\"#ffffff\" stroke=\"#717b86\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M59.2,75.0 L59.8,79.1 L56.5,81.5 L54.1,84.8 L50.0,84.2 L45.9,84.8 L43.5,81.5 L40.2,79.1 L40.8,75.0 L40.2,70.9 L43.5,68.5 L45.9,65.2 L50.0,65.8 L54.1,65.2 L56.5,68.5 L59.8,70.9 Z\" fill=\"#9b3a2f\" stroke=\"#9b3a2f\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><path d=\"M45.8,70.8 L54.2,79.2 M54.2,70.8 L45.8,79.2\" fill=\"none\" stroke=\"#e7b9b1\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>"}, "envelope_open": {"box": [8.9, 11.9, 82.2, 87.2], "svg": "<path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,53 L50,18 L85,53 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,53 L50,18 L85,53 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,53 L50,18 L85,53 Z\" fill=\"#ffffff\" stroke=\"#717b86\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,51 L80,51 C82.76,51 85,53.24 85,56 L85,88 C85,90.76 82.76,93 80,93 L20,93 C17.24,93 15,90.76 15,88 L15,56 C15,53.24 17.24,51 20,51 Z\" fill=\"#4a545e\"/><path d=\"M29,35 L71,35 C72.66,35 74,36.34 74,38 L74,70 C74,71.66 72.66,73 71,73 L29,73 C27.34,73 26,71.66 26,70 L26,38 C26,36.34 27.34,35 29,35 Z\" fill=\"#ffffff\" stroke=\"#717b86\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,43 L46,43\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60,43 L66,43\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,51 L46,51\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60,51 L66,51\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,59 L46,59\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60,59 L66,59\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,57 L50,76 L85,57 L85,88 Q85,93 80,93 L20,93 Q15,93 15,88 Z\" fill=\"#ffffff\"/><path d=\"M15.5,57.3 L50,76 L84.5,57.3\" fill=\"none\" stroke=\"#717b86\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "anna": {"box": [11.5, 5.5, 192.5, 337], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#8e5400\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"14\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"14\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#b42a5e\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#b42a5e\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#ec4b7c\"/><path d=\"M72,112 C62,112 56,120 54,132 L34,246 C42,249 52,251.5 62,252.5 L76,112 Z\" fill=\"#b42a5e\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#ffffff\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#8e5400\"/><circle cx=\"94\" cy=\"70\" r=\"4.6\" fill=\"#15191e\"/><circle cx=\"116\" cy=\"70\" r=\"4.6\" fill=\"#15191e\"/><path d=\"M97,87 C101,93 110,93 114,87\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.6\"/><circle cx=\"84\" cy=\"84\" r=\"6\" fill=\"#ec4b7c\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M98,134 C106,152 114,164 122,172\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M98,134 C106,152 114,164 122,172\" fill=\"none\" stroke=\"#ec4b7c\" stroke-width=\"20\"/></g>"}, "marco": {"box": [32.4, 5.5, 171.6, 337], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"37\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"29\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#4a545e\"/><path d=\"M46,218 L66,218 L66,322 L50,322 Z\" fill=\"#15191e\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#15191e\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#15191e\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#34dbb9\"/><path d=\"M66,112 C54,112 48,122 48,136 L46,222 L66,222 L74,112 Z\" fill=\"#0b6e5c\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#ffffff\"/><path d=\"M58,86 C62,106 78,112 92,111 C112,110 124,100 128,82 C120,84 112,80 105,79 C94,79 84,86 70,84 Z\" fill=\"#15191e\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#15191e\"/><circle cx=\"94\" cy=\"66\" r=\"4.6\" fill=\"#15191e\"/><circle cx=\"116\" cy=\"66\" r=\"4.6\" fill=\"#15191e\"/><path d=\"M98,90 C102,95 110,95 114,90\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.6\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#34dbb9\" stroke-width=\"20\"/></g>"}, "lea": {"box": [12.5, -9.1, 191.5, 351.6], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"37\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"29\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#4a545e\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#4a545e\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#4a545e\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#4a545e\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#4a545e\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#4a545e\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#4a545e\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#4a545e\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#4a545e\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#4a545e\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#4a545e\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#4a545e\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#4a545e\" stroke-width=\"14\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#4a545e\" stroke-width=\"14\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#8e5400\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#8e5400\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#ffffff\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#8e5400\"/><path d=\"M50,184 L122,184 L142,262 L66,262 L74,184 Z\" fill=\"#efad32\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#efad32\"/><path d=\"M68,112 C56,112 51,122 51,134 L50,190 L68,190 L76,112 Z\" fill=\"#8e5400\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#ffffff\"/><path d=\"M77,40 C77,48.28 70.28,55 62,55 C53.72,55 47,48.28 47,40 C47,31.72 53.72,25 62,25 C70.28,25 77,31.72 77,40 Z\" fill=\"#4a545e\"/><path d=\"M99,32 C99,40.28 92.28,47 84,47 C75.72,47 69,40.28 69,32 C69,23.72 75.72,17 84,17 C92.28,17 99,23.72 99,32 Z\" fill=\"#4a545e\"/><path d=\"M121,36 C121,44.28 114.28,51 106,51 C97.72,51 91,44.28 91,36 C91,27.72 97.72,21 106,21 C114.28,21 121,27.72 121,36 Z\" fill=\"#4a545e\"/><path d=\"M137,48 C137,56.28 130.28,63 122,63 C113.72,63 107,56.28 107,48 C107,39.72 113.72,33 122,33 C130.28,33 137,39.72 137,48 Z\" fill=\"#4a545e\"/><path d=\"M65,58 C65,66.28 58.28,73 50,73 C41.72,73 35,66.28 35,58 C35,49.72 41.72,43 50,43 C58.28,43 65,49.72 65,58 Z\" fill=\"#4a545e\"/><circle cx=\"94\" cy=\"72\" r=\"10.5\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><circle cx=\"118\" cy=\"72\" r=\"10.5\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><path d=\"M104.5,72 L107.5,72\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><circle cx=\"95\" cy=\"72\" r=\"4.2\" fill=\"#15191e\"/><circle cx=\"118\" cy=\"72\" r=\"4.2\" fill=\"#15191e\"/><circle cx=\"80\" cy=\"90\" r=\"6\" fill=\"#ec4b7c\"/><path d=\"M97,93 C101,99 110,99 114,93\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.6\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#efad32\" stroke-width=\"20\"/></g>"}, "cart": {"box": [167, 159, 315.5, 188.5], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"25\"/><path d=\"M279,322 C279,331.39 271.39,339 262,339 C252.61,339 245,331.39 245,322 C245,312.61 252.61,305 262,305 C271.39,305 279,312.61 279,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M431,322 C431,331.39 423.39,339 414,339 C404.61,339 397,331.39 397,322 C397,312.61 404.61,305 414,305 C423.39,305 431,312.61 431,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"18\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"17\"/><path d=\"M279,322 C279,331.39 271.39,339 262,339 C252.61,339 245,331.39 245,322 C245,312.61 252.61,305 262,305 C271.39,305 279,312.61 279,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M431,322 C431,331.39 423.39,339 414,339 C404.61,339 397,331.39 397,322 C397,312.61 404.61,305 414,305 C423.39,305 431,312.61 431,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"#ffffff\"/><path d=\"M262,196 L272,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M314,196 L317,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M366,196 L363,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M418,196 L408,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M219,232 L458,232\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"8\"/><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"9\"/><circle cx=\"262\" cy=\"322\" r=\"14\" fill=\"#4a545e\" stroke=\"#15191e\" stroke-width=\"6\"/><circle cx=\"414\" cy=\"322\" r=\"14\" fill=\"#4a545e\" stroke=\"#15191e\" stroke-width=\"6\"/><path d=\"M180,172 L200,172\" fill=\"none\" stroke=\"#ec4b7c\" stroke-width=\"9\"/></g>"}, "grasshopper": {"box": [-30, -61, 60, 61], "svg": "<path d=\"M-2,-17 L3,-24 L-29,-47 L-38,-45 L-35,-39 Z\" fill=\"#4b7a1c\"/><line x1=\"-35\" y1=\"-43\" x2=\"-50\" y2=\"-1\" stroke=\"#222222\" stroke-width=\"3.4\" stroke-linecap=\"round\"/><line x1=\"-50\" y1=\"-1\" x2=\"-58\" y2=\"-1\" stroke=\"#222222\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"5\" y1=\"-14\" x2=\"0\" y2=\"-6\" stroke=\"#222222\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><line x1=\"0\" y1=\"-6\" x2=\"6\" y2=\"-1.4\" stroke=\"#222222\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><line x1=\"18\" y1=\"-15\" x2=\"22\" y2=\"-7\" stroke=\"#222222\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><line x1=\"22\" y1=\"-7\" x2=\"28\" y2=\"-1.4\" stroke=\"#222222\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><path d=\"M-48,-17 L-38,-23 L-22,-28 L-4,-31 L14,-33 L20,-32 L20,-16 L4,-13 L-16,-12 L-34,-12 L-45,-13 Z\" fill=\"#7db33a\"/><path d=\"M14,-31 L-10,-30 L-36,-24 L-47,-18 L-34,-21 L-10,-26 L14,-27 Z\" fill=\"#4b7a1c\"/><path d=\"M15,-34 L24,-38 L33,-35 L37,-27 L35,-19 L27,-13 L18,-15 Z\" fill=\"#7db33a\"/><line x1=\"31\" y1=\"-35\" x2=\"41\" y2=\"-49\" stroke=\"#222222\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><line x1=\"41\" y1=\"-49\" x2=\"57\" y2=\"-60\" stroke=\"#222222\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"28\" cy=\"-27\" r=\"4.4\" fill=\"#ffffff\"/><circle cx=\"29\" cy=\"-27\" r=\"2.1\" fill=\"#222222\"/>"}, "lighthouse": {"box": [-18, -120, 36, 120], "svg": "<path d=\"M-18,0 L18,0 L11,-90 L-11,-90 Z\" fill=\"#ffffff\"/><path d=\"M-18,0 L18,0 L16.6,-18 L-16.6,-18 Z\" fill=\"#d9480f\"/><path d=\"M-15.2,-36 L15.2,-36 L13.8,-54 L-13.8,-54 Z\" fill=\"#d9480f\"/><path d=\"M-12.4,-72 L12.4,-72 L11,-90 L-11,-90 Z\" fill=\"#d9480f\"/><path d=\"M-18,0 L18,0 L11,-90 L-11,-90 Z\" fill=\"none\" stroke=\"#222222\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"-15\" y=\"-94\" width=\"30\" height=\"5\" fill=\"#222222\"/><rect x=\"-9\" y=\"-108\" width=\"18\" height=\"14\" fill=\"#ffe27a\" stroke=\"#222222\" stroke-width=\"2.5\"/><path d=\"M-13,-108 L0,-120 L13,-108 Z\" fill=\"#222222\"/>"}, "school": {"box": [13.9, 2.9, 72.2, 95.2], "svg": "<path d=\"M20,52 C20,30 32,20 50,20 C68,20 80,30 80,52 L80,82 Q80,92 70,92 L30,92 Q20,92 20,82 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M41,20 C41,8 59,8 59,20\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"17.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,52 C20,30 32,20 50,20 C68,20 80,30 80,52 L80,82 Q80,92 70,92 L30,92 Q20,92 20,82 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M41,20 C41,8 59,8 59,20\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"12\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M41,20 C41,8 59,8 59,20\" fill=\"none\" stroke=\"#1f5fc0\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20,52 C20,30 32,20 50,20 C68,20 80,30 80,52 L80,82 Q80,92 70,92 L30,92 Q20,92 20,82 Z\" fill=\"#5b9aed\"/><path d=\"M66,24.5 C75,29.5 80,38 80,52 L80,82 Q80,92 70,92 L62,92 Q70,90 70,80 L70,48 Q70,34 66,24.5 Z\" fill=\"#1f5fc0\"/><path d=\"M31,45 C36,37 60,37 65,45\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36,57 h24 a5,5 0 0 1 5,5 v16 a5,5 0 0 1 -5,5 h-24 a5,5 0 0 1 -5,-5 v-16 a5,5 0 0 1 5,-5 Z\" fill=\"#ffffff\"/><path d=\"M31,66 H65\" fill=\"none\" stroke=\"#5b9aed\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M48,66 v6\" fill=\"none\" stroke=\"#5b9aed\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "company": {"box": [0.9, 8.9, 98.2, 87.2], "svg": "<path d=\"M15,34 h70 a8,8 0 0 1 8,8 v40 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-40 a8,8 0 0 1 8,-8 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36,33 V25 Q36,18 43,18 H57 Q64,18 64,25 V33\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"17.7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,34 h70 a8,8 0 0 1 8,8 v40 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-40 a8,8 0 0 1 8,-8 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36,33 V25 Q36,18 43,18 H57 Q64,18 64,25 V33\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"12.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36,33 V25 Q36,18 43,18 H57 Q64,18 64,25 V33\" fill=\"none\" stroke=\"#6d3f14\" stroke-width=\"5.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,34 h70 a8,8 0 0 1 8,8 v40 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-40 a8,8 0 0 1 8,-8 Z\" fill=\"#a5672f\"/><path d=\"M81,34 H85 a8,8 0 0 1 8,8 V82 a8,8 0 0 1 -8,8 H73 a8,8 0 0 0 8,-8 Z\" fill=\"#6d3f14\"/><path d=\"M8,57 C24,64 76,64 92,57\" fill=\"none\" stroke=\"#6d3f14\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M46,54 h8 a3,3 0 0 1 3,3 v8 a3,3 0 0 1 -3,3 h-8 a3,3 0 0 1 -3,-3 v-8 a3,3 0 0 1 3,-3 Z\" fill=\"#efad32\"/><path d=\"M16,42 H40\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "seniors": {"box": [1.9, 9.9, 96.2, 80.7], "svg": "<path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#34dbb9\"/><path d=\"M8,54 H92 V64 a10,10 0 0 1 -10,10 H18 a10,10 0 0 1 -10,-10 Z\" fill=\"#0b6e5c\"/><path d=\"M17.5,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M17,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M18.9,36.5 a6.6,6.6 0 1 0 13.2,0 a6.6,6.6 0 1 0 -13.2,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M17.9,37.5 c-3.4,-2 -2,-6.4 0.8,-7 c0.6,-3.6 5,-5.2 7.6,-3.4 c3.6,-1.6 7.2,1.2 7,4 c2.4,1.6 2.2,5 0,6.4 c-0.4,-3.6 -3.4,-5.2 -7.6,-5.2 c-4.4,0 -7.2,1.8 -7.8,5.2 Z\" fill=\"#aab3bb\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20.8,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26.2,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M42,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M41.5,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M43.4,36.5 a6.6,6.6 0 1 0 13.2,0 a6.6,6.6 0 1 0 -13.2,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M42.4,37.5 c-3.4,-2 -2,-6.4 0.8,-7 c0.6,-3.6 5,-5.2 7.6,-3.4 c3.6,-1.6 7.2,1.2 7,4 c2.4,1.6 2.2,5 0,6.4 c-0.4,-3.6 -3.4,-5.2 -7.6,-5.2 c-4.4,0 -7.2,1.8 -7.8,5.2 Z\" fill=\"#aab3bb\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M45.3,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50.7,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M66.5,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M66,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M67.9,36.5 a6.6,6.6 0 1 0 13.2,0 a6.6,6.6 0 1 0 -13.2,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M66.9,37.5 c-3.4,-2 -2,-6.4 0.8,-7 c0.6,-3.6 5,-5.2 7.6,-3.4 c3.6,-1.6 7.2,1.2 7,4 c2.4,1.6 2.2,5 0,6.4 c-0.4,-3.6 -3.4,-5.2 -7.6,-5.2 c-4.4,0 -7.2,1.8 -7.8,5.2 Z\" fill=\"#aab3bb\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M69.8,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M75.2,38 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#4a545e\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#4a545e\"/><path d=\"M24.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z\" fill=\"#ffffff\"/><path d=\"M68.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z\" fill=\"#ffffff\"/><path d=\"M44,70 V61 a3.4,3.4 0 0 1 6.8,0\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "kindergarten": {"box": [1.9, 2.9, 96.2, 95.2], "svg": "<path d=\"M34,9 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M13,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M34,9 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M13,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M34,9 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#ec4b7c\"/><path d=\"M71,14 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -4.8,-3.4 h31 a4,4 0 0 0 4,-4 v-33.4 a5,5 0 0 1 6.8,4.8 Z\" fill=\"#b42a5e\"/><path d=\"M43,38 L50,20 L57,38 M45.5,32 H54.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M13,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#efad32\"/><path d=\"M50,56 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -4.8,-3.4 h31 a4,4 0 0 0 4,-4 v-33.4 a5,5 0 0 1 6.8,4.8 Z\" fill=\"#8e5400\"/><path d=\"M23.5,62 V80 M23.5,62 H30 a4.4,4.4 0 0 1 0,8.8 H23.5 M30,70.8 a4.6,4.6 0 0 1 0,9.2 H23.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55,51 h32 a5,5 0 0 1 5,5 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -5,-5 v-31 a5,5 0 0 1 5,-5 Z\" fill=\"#5b9aed\"/><path d=\"M92,56 v31 a5,5 0 0 1 -5,5 h-32 a5,5 0 0 1 -4.8,-3.4 h31 a4,4 0 0 0 4,-4 v-33.4 a5,5 0 0 1 6.8,4.8 Z\" fill=\"#1f5fc0\"/><path d=\"M78,65 A9.4,9.4 0 1 0 78,77\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"4.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M29,50.5 H71 M50,50.5 V92\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"2.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "tourists": {"box": [1.9, 9.9, 96.2, 80.7], "svg": "<path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18,16 h64 a10,10 0 0 1 10,10 v38 a10,10 0 0 1 -10,10 h-64 a10,10 0 0 1 -10,-10 v-38 a10,10 0 0 1 10,-10 Z\" fill=\"#d7b3ff\"/><path d=\"M8,54 H92 V64 a10,10 0 0 1 -10,10 H18 a10,10 0 0 1 -10,-10 Z\" fill=\"#8242b7\"/><path d=\"M17.5,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M17,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M19.1,37.5 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20.3,37 h10.4 v1.6 a2.4,2.4 0 0 1 -4.6,0.6 h-1.2 a2.4,2.4 0 0 1 -4.6,-0.6 Z\" fill=\"#15191e\"/><path d=\"M19.5,34 c0.4,-9 11.6,-9 12,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15.9,34 a9.6,2.1 0 1 0 19.2,0 a9.6,2.1 0 1 0 -19.2,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M42,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M41.5,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M43.6,37.5 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M44.8,37 h10.4 v1.6 a2.4,2.4 0 0 1 -4.6,0.6 h-1.2 a2.4,2.4 0 0 1 -4.6,-0.6 Z\" fill=\"#15191e\"/><path d=\"M44,34 c0.4,-9 11.6,-9 12,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M40.4,34 a9.6,2.1 0 1 0 19.2,0 a9.6,2.1 0 1 0 -19.2,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M66.5,23 h16 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-19 a3,3 0 0 1 3,-3 Z\" fill=\"#eef6fb\"/><path d=\"M66,48 c0,-9 17,-9 17,0 Z\" fill=\"#717b86\"/><path d=\"M68.1,37.5 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M69.3,37 h10.4 v1.6 a2.4,2.4 0 0 1 -4.6,0.6 h-1.2 a2.4,2.4 0 0 1 -4.6,-0.6 Z\" fill=\"#15191e\"/><path d=\"M68.5,34 c0.4,-9 11.6,-9 12,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M64.9,34 a9.6,2.1 0 1 0 19.2,0 a9.6,2.1 0 1 0 -19.2,0 Z\" fill=\"#efad32\" stroke=\"#15191e\" stroke-width=\"0.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#4a545e\"/><path d=\"M62.5,75 a9.5,9.5 0 1 0 19,0 a9.5,9.5 0 1 0 -19,0 Z\" fill=\"#4a545e\"/><path d=\"M24.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z\" fill=\"#ffffff\"/><path d=\"M68.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z\" fill=\"#ffffff\"/><path d=\"M44.5,60 h11 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-11 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z\" fill=\"#ffffff\"/><path d=\"M47.1,65 a2.9,2.9 0 1 0 5.8,0 a2.9,2.9 0 1 0 -5.8,0 Z\" fill=\"#8242b7\"/><path d=\"M47,59 h6\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}, "chocolates": {"box": [0.9, 5.9, 98.2, 92.2], "svg": "<path d=\"M15,12 h70 a8,8 0 0 1 8,8 v64 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-64 a8,8 0 0 1 8,-8 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,12 h70 a8,8 0 0 1 8,8 v64 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-64 a8,8 0 0 1 8,-8 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M15,12 h70 a8,8 0 0 1 8,8 v64 a8,8 0 0 1 -8,8 h-70 a8,8 0 0 1 -8,-8 v-64 a8,8 0 0 1 8,-8 Z\" fill=\"#a5672f\"/><path d=\"M82,12 H85 a8,8 0 0 1 8,8 V84 a8,8 0 0 1 -8,8 H74 a8,8 0 0 0 8,-8 Z\" fill=\"#6d3f14\"/><path d=\"M18,18 h64 a5,5 0 0 1 5,5 v20 a5,5 0 0 1 -5,5 h-64 a5,5 0 0 1 -5,-5 v-20 a5,5 0 0 1 5,-5 Z\" fill=\"#4a2a0c\"/><path d=\"M16.5,33 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 Z\" fill=\"#c98b52\"/><path d=\"M19.5,36 l4,-6 l4,6.5 l4,-6.5 l3.6,4.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M44,23 h12 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-12 a4,4 0 0 1 -4,-4 v-12 a4,4 0 0 1 4,-4 Z\" fill=\"#f6ead8\"/><path d=\"M45.8,33 a4.2,4.2 0 1 0 8.4,0 a4.2,4.2 0 1 0 -8.4,0 Z\" fill=\"#8e5400\"/><path d=\"M62.5,33 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 Z\" fill=\"#efad32\"/><path d=\"M66,29 L78,40 M71,25.5 L81.5,35\" fill=\"none\" stroke=\"#8e5400\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M7,65 h86 v11 h-86 Z\" fill=\"#efad32\"/>"}, "museum": {"box": [-0.1, 2.4, 100.2, 95], "svg": "<path d=\"M50,9 L93,33 H7 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M11,33 h78 a1,1 0 0 1 1,1 v7 a1,1 0 0 1 -1,1 h-78 a1,1 0 0 1 -1,-1 v-7 a1,1 0 0 1 1,-1 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M14,42 H86 V81 H14 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M8,81 h84 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-84 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"12.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,9 L93,33 H7 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M11,33 h78 a1,1 0 0 1 1,1 v7 a1,1 0 0 1 -1,1 h-78 a1,1 0 0 1 -1,-1 v-7 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M14,42 H86 V81 H14 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M8,81 h84 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-84 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M14,42 H86 V81 H14 Z\" fill=\"#e9edf0\"/><path d=\"M45,53 h10 a1,1 0 0 1 1,1 v26 a1,1 0 0 1 -1,1 h-10 a1,1 0 0 1 -1,-1 v-26 a1,1 0 0 1 1,-1 Z\" fill=\"#a5672f\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M16,42 h7 a1,1 0 0 1 1,1 v37 a1,1 0 0 1 -1,1 h-7 a1,1 0 0 1 -1,-1 v-37 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M33,42 h7 a1,1 0 0 1 1,1 v37 a1,1 0 0 1 -1,1 h-7 a1,1 0 0 1 -1,-1 v-37 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60,42 h7 a1,1 0 0 1 1,1 v37 a1,1 0 0 1 -1,1 h-7 a1,1 0 0 1 -1,-1 v-37 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M77,42 h7 a1,1 0 0 1 1,1 v37 a1,1 0 0 1 -1,1 h-7 a1,1 0 0 1 -1,-1 v-37 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,9 L93,33 H7 Z\" fill=\"#f6ead8\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M41.5,18.5 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M48.1,18.5 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M54.7,18.5 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M41.5,24.1 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M48.1,24.1 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M54.7,24.1 h3.8 a1,1 0 0 1 1,1 v2.8 a1,1 0 0 1 -1,1 h-3.8 a1,1 0 0 1 -1,-1 v-2.8 a1,1 0 0 1 1,-1 Z\" fill=\"#6d3f14\"/><path d=\"M11,33 h78 a1,1 0 0 1 1,1 v7 a1,1 0 0 1 -1,1 h-78 a1,1 0 0 1 -1,-1 v-7 a1,1 0 0 1 1,-1 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M8,81 h84 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-84 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z\" fill=\"#ffffff\" stroke=\"#15191e\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"}};
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const INK = '#222222', GREY = '#66707a', PALE = '#b4bcc4', HAIR = '#dfe3e7', LIT = '#ffe27a', HOT = '#e8590c', WHITE = '#ffffff';
+const ROLES = {
+  theta: { f: '#fbe2b0', c: '#c98a0a', t: '#8e5400' },
+  data: { f: '#d5e5fb', c: '#3a78d6', t: '#1f5fc0' },
+  yhat: { f: '#c8f3e8', c: '#169a83', t: '#0b6e5c' },
+  loss: { f: '#fbd2de', c: '#d63f6f', t: '#b42a5e' },
+  valid: { f: '#e4ebb5', c: '#7f8d17', t: '#5f6a0c' },
+  test: { f: '#e7daf8', c: '#8557c9', t: '#6438a8' },
+  calc: { f: '#e9edf0', c: '#66707a', t: '#222222' },
+  plain: { f: '#ffffff', c: '#222222', t: '#222222' },
+};
+const role = r => { const q = ROLES[r || 'plain']; if (!q) throw new Error('no role ' + r); return q; };
+const SYMBOLS = {
+  theta: ['\u03b8', 'theta'], y: ['y', 'data'], x: ['x', 'data'], X: ['X', 'data'], yhat: ['\u0177', 'yhat'],
+  L: ['L', 'loss'], R: ['R', 'loss'], l: ['l', 'loss'], eps: ['\u03b5', null], alpha: ['\u03b1', null], nabla: ['\u2207', null], pi: ['\u03c0', null],
+  W: ['W', 'theta'], b: ['b', 'theta'], H: ['H', 'calc'],
+  u: ['u', 'theta'], U: ['U', 'theta'], p: ['p', 'yhat'], n: ['n', null], m: ['m', null], k: ['k', null], i: ['i', null], j: ['j', null],
+};
+const FONT = { sans: '"Helvetica Neue", Helvetica, Arial, sans-serif', serif: '"Times New Roman", Times, serif', mono: 'Menlo, Consolas, monospace' };
+
+let G = null, LAYER = null, SCREEN = null, STILL = false;
+const E = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); (p || G).appendChild(e); return e; };
+const group = (a, fn) => { const g = G; G = E('g', a, g); fn(); G = g; };
+const fade = (op, fn) => group({ opacity: op }, fn);
+const at = (x, y, s, fn) => group({ transform: `translate(${x},${y}) scale(${s})` }, fn);
+const range = n => Array.from({ length: n }, (_, i) => i);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (v, d = 2) => { if (typeof v !== 'number') return String(v); if (Math.abs(v) >= 1e7) return v.toExponential(1).replace(/-/g, '\u2212'); const r = Number((v + Math.sign(v) * 1e-9).toFixed(d)); return (Object.is(r, -0) ? 0 : r).toLocaleString('en-US', { maximumFractionDigits: d }).replace(/-/g, '\u2212'); };
+
+function runsOf(str, o) {
+  const out = [], base = { font: o.m ? 'serif' : 'sans', b: !!o.b, i: false, c: o.c || INK, k: 1, up: 0 };
+  let last = base;
+  const push = (t, p) => { if (t === '') return; const r = Object.assign({}, base, p, { t }); out.push(r); if (!r.up) last = r; };
+  const plain = t => o.m ? t.replace(/-/g, '\u2212').replace(/ x /g, ' \u00d7 ') : t.replace(/(^|[\s(=,])-(?=\d)/g, '$1\u2212').replace(/(\d) x (?=\d)/g, '$1 \u00d7 ');
+  const re = /`([^`]*)`|\*\*([^*]+)\*\*|@([A-Za-z]+)|([_^])(?:\{([^}]*)\}|([A-Za-z0-9*]))|([^`*@_^]+|[\s\S])/g;
+  for (let q; (q = re.exec(str));) {
+    if (q[1] != null) push(q[1], { font: 'mono', k: .9 });
+    else if (q[2] != null) push(plain(q[2]), { b: true });
+    else if (q[3] != null) { const s = SYMBOLS[q[3]]; if (!s) throw new Error('no symbol @' + q[3]); push(s[0], { font: 'serif', i: s[0] !== '\u2207', k: o.m ? 1 : 1.12, c: o.c || (s[1] ? ROLES[s[1]].t : INK) }); }
+    else if (q[4]) push(plain(q[5] != null ? q[5] : q[6]), { font: last.font, i: false, k: last.k * .68, up: q[4] === '^' ? .38 : -.24, c: last.c, b: last.b });
+    else push(plain(q[7]), {});
+  }
+  return out;
+}
+const pen = document.createElement('canvas').getContext('2d');
+const wide = (r, s) => { pen.font = `${r.i ? 'italic ' : ''}${r.b ? 700 : 400} ${s * r.k}px ${FONT[r.font]}`; return pen.measureText(r.t).width; };
+function layout(str, s, o) {
+  const atoms = [], max = o.w || 1e9;
+  let word = null;
+  for (const r of runsOf(String(str), o)) for (const t of r.t.split(/(\n| +)/)) {
+    if (t === '') continue;
+    const gap = t === '\n' ? 'line' : /^ +$/.test(t) ? 'space' : '', q = Object.assign({}, r, { t }), w = gap === 'line' ? 0 : wide(q, s);
+    if (gap) { atoms.push({ gap, runs: [q], w }); word = null; } else { if (!word) atoms.push(word = { gap: '', runs: [], w: 0 }); word.runs.push(q); word.w += w; }
+  }
+  const lines = [{ runs: [], w: 0 }];
+  let held = null;
+  for (const a of atoms) {
+    let ln = lines[lines.length - 1];
+    if (a.gap === 'line') { lines.push({ runs: [], w: 0 }); held = null; continue; }
+    if (a.gap) { held = a; continue; }
+    if (ln.runs.length && ln.w + (held ? held.w : 0) + a.w > max) { lines.push(ln = { runs: [], w: 0 }); held = null; }
+    for (const q of held && ln.runs.length ? [held, a] : [a]) { ln.runs.push(...q.runs); ln.w += q.w; }
+    held = null;
+  }
+  return lines;
+}
+const width = (str, s = 22, o = {}) => Math.max(...layout(str, s, o).map(l => l.w));
+function T(x, y, str, o = {}) {
+  const s = o.s || 22, lh = (o.lh || 1.28) * s, lines = layout(str, s, o), w = Math.max(...lines.map(l => l.w));
+  const e = E('text', { class: 't', 'data-s': s, transform: o.turn ? `rotate(${o.turn} ${x} ${y})` : null });
+  lines.forEach((ln, i) => {
+    let px = x - (o.a === 'middle' ? ln.w / 2 : o.a === 'end' ? ln.w : 0);
+    ln.runs.forEach(r => {
+      const t = E('tspan', { x: px.toFixed(2), y: (y + i * lh - r.up * s).toFixed(2), 'font-family': FONT[r.font], 'font-size': (s * r.k).toFixed(2), 'font-weight': r.b ? 700 : 400, 'font-style': r.i ? 'italic' : 'normal', fill: r.c }, e);
+      t.textContent = r.t; px += wide(r, s);
+    });
+  });
+  return { x: x - (o.a === 'middle' ? w / 2 : o.a === 'end' ? w : 0), y: y - s, w, h: (lines.length - 1) * lh + 1.25 * s };
+}
+const F = (x, y, str, o = {}) => T(x, y, str, Object.assign({ s: 40, m: true }, o));   // a formula
+const link = (x, y, str, url, o = {}) => { const g = G; G = E('a', { href: url, target: '_blank', rel: 'noopener', 'text-decoration': 'underline' }, g); const b = T(x, y, str, Object.assign({ c: '#1f5fc0' }, o)); G = g; return b; };
+const say = str => T(40, 92, str, { s: 23, w: 1200 });                                 // the sentence under the title
+function chip(x, y, str, to, o = {}) {
+  const s = o.s || 22, w = width(str, s) + 78, h = 2 * s, left = o.a === 'end' ? x - w : x, m = y + h / 2, g = G;
+  G = E('a', { href: to, class: 'chip' }, g);
+  box(left, y, w, h, { r: h / 2 }); T(left + (o.back ? 58 : 20), m + s * .36, str, { s });
+  arrow(o.back ? [[left + 46, m], [left + 18, m]] : [[left + w - 46, m], [left + w - 18, m]], { w: 2.5 });
+  G = g; return { x: left, y, w, h };
+}
+function note(x, y, w, str, o = {}) {
+  const s = o.s || 20, lines = layout(str, s, { w: w - 24 }), h = lines.length * s * 1.28 + 18, cx = x + w / 2, cy = y + h / 2;
+  if (o.to) {
+    const [tx, ty] = o.to, inX = tx > x && tx < x + w, inY = ty > y && ty < y + h;
+    const px = inX ? tx : tx < x ? x : x + w, py = inX ? (ty < y ? y : y + h) : inY ? ty : cy;
+    line(px, py, tx, ty, { w: 1.5 }); E('circle', { cx: tx, cy: ty, r: 3.5, fill: INK });
+  }
+  box(x, y, w, h, { r: 4, w: 1.5 });
+  T(x + 12, y + 9 + s * .95, str, { s, w: w - 24 });
+  return { x, y, w, h };
+}
+
+const box = (x, y, w, h, o = {}) => E('rect', { x, y, width: Math.max(0, w), height: Math.max(0, h), rx: o.r == null ? 3 : o.r, fill: o.f || (o.role ? role(o.role).f : WHITE), stroke: o.c || (o.role ? role(o.role).c : INK), 'stroke-width': o.w == null ? 2 : o.w, 'stroke-dasharray': o.d });
+const line = (x1, y1, x2, y2, o = {}) => E('line', { x1, y1, x2, y2, stroke: o.c || INK, 'stroke-width': o.w || 2, 'stroke-dasharray': o.d, 'stroke-linecap': 'round' });
+const path = (d, o = {}) => E('path', { d: typeof d === 'string' ? d : 'M' + d.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L') + (o.z ? ' Z' : ''), fill: o.f || 'none', stroke: o.c || INK, 'stroke-width': o.w == null ? 2.5 : o.w, 'stroke-dasharray': o.d, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+const dot = (x, y, o = {}) => E('circle', { cx: x, cy: y, r: o.r || 8, fill: o.f || (o.role ? role(o.role).c : INK), stroke: o.c || WHITE, 'stroke-width': o.w == null ? 2 : o.w });
+const ring = (x, y, w, h, o = {}) => box(x - 5, y - 5, w + 10, h + 10, { f: 'none', c: o.c || HOT, w: 4, r: 8 });
+function arrow(p, o = {}) {
+  const c = o.c || INK, w = o.w || 2.5, h = o.h || 6 + 3 * w, [x2, y2] = p[p.length - 1], [x1, y1] = p[p.length - 2], a = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
+  const k = Math.min(h * .8, len * .9), q = p.slice(0, -1).concat([[x2 - k * Math.cos(a), y2 - k * Math.sin(a)]]);
+  path(q, { c, w, d: o.d });
+  E('path', { d: `M${x2},${y2} L${x2 - h * Math.cos(a - .42)},${y2 - h * Math.sin(a - .42)} L${x2 - h * Math.cos(a + .42)},${y2 - h * Math.sin(a + .42)} Z`, fill: c });
+}
+const fly = (x1, y1, x2, y2) => arrow([[x1, y1], [x2, y2]], { c: HOT, w: 3, d: '9 6' });          // a number that goes there
+function span(x1, x2, y, str, o = {}) {
+  const c = o.c || INK, s = o.s || 22; line(x1, y, x2, y, { c }); line(x1, y - 7, x1, y + 7, { c }); line(x2, y - 7, x2, y + 7, { c });
+  if (str) T((x1 + x2) / 2, o.above ? y - 12 : y + s + 6, str, { s, a: 'middle', c: o.tc, m: o.m });
+}
+function rise(y1, y2, x, str, o = {}) {
+  const c = o.c || INK, s = o.s || 22; line(x, y1, x, y2, { c }); line(x - 7, y1, x + 7, y1, { c }); line(x - 7, y2, x + 7, y2, { c });
+  if (str) T(o.left ? x - 14 : x + 14, (y1 + y2) / 2 + s * .35, str, { s, a: o.left ? 'end' : 'start', c: o.tc, m: o.m });
+}
+
+function cell(x, y, w, h, v, o = {}) {
+  const r = role(o.role || 'plain');
+  box(x, y, w, h, { f: o.f || (o.pale ? WHITE : r.f), c: o.pale ? PALE : r.c, w: 1.8, d: o.d });
+  const str = typeof v === 'number' ? num(v, o.dp == null ? 2 : o.dp) : v == null ? '' : String(v);
+  let s = o.s || Math.min(24, h * .52);
+  while (str && s > 11 && width(str, s, { b: true, m: o.m }) > w - 6) s -= 1;
+  if (str) T(x + w / 2, y + h / 2 + s * .36, str, { s, a: 'middle', b: o.b !== false, m: o.m, c: o.pale ? PALE : o.c || r.t });
+  if (o.ring) ring(x, y, w, h);
+}
+function grid(x, y, rows, o = {}) {
+  const cw = o.cw || 52, ch = o.ch || 40, gap = o.gap == null ? 0 : o.gap, n = rows[0].length, m = rows.length;
+  const X = j => x + j * (cw + gap), Y = i => y + i * (ch + gap), w = n * cw + (n - 1) * gap, h = m * ch + (m - 1) * gap;
+  rows.forEach((r, i) => r.forEach((v, j) => cell(X(j), Y(i), cw, ch, v, { role: typeof o.role === 'function' ? o.role(i, j) : o.role, s: o.s, pale: typeof o.pale === 'function' ? o.pale(i, j) : o.pale, dp: o.dp, b: o.b, d: o.d, ...(o.lit && o.lit(i, j) ? { f: LIT, c: INK } : {}) })));
+  if (o.ring) rows.forEach((r, i) => r.forEach((v, j) => { if (o.ring(i, j)) ring(X(j) + 3, Y(i) + 3, cw - 6, ch - 6); }));
+  if (o.name) {
+    const s = o.ns || 26, k = { s, m: true, c: o.nc };
+    if (o.side === 'left') T(x - 14, y + h / 2 + s * .35, o.name, Object.assign(k, { a: 'end' }));
+    else if (o.side === 'right') T(x + w + 14, y + h / 2 + s * .35, o.name, k);
+    else if (o.side === 'bottom') T(x + w / 2, y + h + s + 4, o.name, Object.assign(k, { a: 'middle' }));
+    else T(x + w / 2, y - 12, o.name, Object.assign(k, { a: 'middle' }));
+  }
+  return { x, y, w, h, cx: j => X(j) + cw / 2, cy: i => Y(i) + ch / 2, right: x + w, bottom: y + h };
+}
+const row = (x, y, v, o = {}) => grid(x, y, [v], o);
+const col = (x, y, v, o = {}) => grid(x, y, v.map(q => [q]), o);
+function block(x, y, w, h, o = {}) {
+  const r = role(o.role); box(x, y, w, h, { role: o.role, d: o.d });
+  range(Math.max(0, (o.rows || 1) - 1)).forEach(i => line(x, y + (i + 1) * h / o.rows, x + w, y + (i + 1) * h / o.rows, { c: r.c, w: .6 }));
+  range(Math.max(0, (o.cols || 1) - 1)).forEach(j => line(x + (j + 1) * w / o.cols, y, x + (j + 1) * w / o.cols, y + h, { c: r.c, w: .6 }));
+  if (o.name) T(x + w / 2, o.under ? y + h + 28 : y - 12, o.name, { s: o.ns || 24, a: 'middle', m: !o.code, c: r.t });
+  if (o.across) span(x, x + w, y - (o.name && !o.under ? 48 : 18), o.across, { above: true, s: 18 });
+  if (o.down) { line(x - 16, y, x - 16, y + h); line(x - 22, y, x - 10, y); line(x - 22, y + h, x - 10, y + h); T(x - 26, y + h / 2, o.down, { s: 18, a: 'middle', turn: -90 }); }
+  return { x, y, w, h, right: x + w, bottom: y + h };
+}
+function table(x, y, heads, rows, o = {}) {
+  const n = heads.length, cw = Array.isArray(o.cw) ? o.cw : range(n).map(() => o.cw || 130), ch = o.ch || 42, X = j => x + cw.slice(0, j).reduce((a, b) => a + b, 0);
+  heads.forEach((h, j) => T(X(j) + cw[j] / 2, y + 24, h, { s: o.hs || 20, a: 'middle', m: o.m, c: o.roles ? role(o.roles[j]).t : INK }));
+  rows.forEach((r, i) => { if (o.upto != null && i >= o.upto) return; r.forEach((v, j) => cell(X(j), y + 36 + i * ch, cw[j], ch, v, { role: o.roles && o.roles[j], s: o.s || 22, dp: o.dp })); if (o.lit === i) ring(x + 4, y + 40 + i * ch, X(n) - x - 8, ch - 8); });
+  return { x, y, w: X(n) - x, h: 36 + rows.length * ch, cy: i => y + 36 + (i + .5) * ch, right: X(n) };
+}
+
+function method(o) {
+  const n = o.steps.length, h = o.h || 62, gap = o.gap == null ? 26 : o.gap, Y = i => o.y + (i - 1) * (h + gap), up = o.upto == null ? n : o.upto, back = o.back || 2;
+  o.steps.forEach((t, k) => {
+    const i = k + 1; if (i > up) return;
+    if (i > 1) arrow([[o.x + o.w / 2, Y(i) - gap + 1], [o.x + o.w / 2, Y(i) - 2]], { w: 2 });
+    const lit = Array.isArray(o.lit) ? o.lit.includes(i) : o.lit === i;
+    box(o.x, Y(i), o.w, h, { f: lit ? LIT : WHITE, r: 6, c: o.pale ? PALE : INK });
+    T(o.x + 16, Y(i) + h / 2 + 9, String(i), { s: 24, b: true, c: o.pale ? GREY : INK });
+    const m = Array.isArray(o.m) ? o.m[k] : o.m, s = m ? (o.s || 20) * 1.3 : o.s || 20, lines = layout(t, s, { w: o.w - 66, m }).length;
+    T(o.x + 48, Y(i) + h / 2 + s * .35 - (lines - 1) * s * .64, t, { s, w: o.w - 66, m });
+  });
+  if (o.loop && up === n) { const x = o.x + o.w, a = Y(n) + h / 2, b = Y(back) + h / 2; arrow([[x + 2, a], [x + 34, a], [x + 34, b], [x + 3, b]], { w: 2 }); }
+  return { x: o.x, right: o.x + o.w, cy: i => Y(i) + h / 2, top: i => Y(i), bottom: Y(n) + h };
+}
+
+function plot(o) {
+  const X = v => o.x + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, Y = v => o.y + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h, s = o.s || 18;
+  box(o.x, o.y, o.w, o.h, { f: o.f || '#fafbfc', c: 'none', w: 0 });
+  if (!o.bare) { line(o.x, o.y + o.h, o.x + o.w, o.y + o.h); line(o.x, o.y, o.x, o.y + o.h); }
+  (o.xt || []).forEach(v => { line(X(v), o.y + o.h, X(v), o.y + o.h + 6); T(X(v), o.y + o.h + 8 + s, o.xf ? o.xf(v) : num(v), { s, a: 'middle' }); });
+  (o.yt || []).forEach(v => { line(o.x - 6, Y(v), o.x, Y(v)); T(o.x - 11, Y(v) + s * .35, o.yf ? o.yf(v) : num(v), { s, a: 'end' }); });
+  if (o.xl) T(o.x + o.w / 2, o.y + o.h + 2 * s + 18, o.xl, { s: s + 1, a: 'middle' });
+  if (o.yl) T(o.x - 6, o.y - 14, o.yl, { s: s + 1 });
+  const P = {
+    x: X, y: Y,
+    curve(f, q = {}) { const p = typeof f === 'function' ? range(q.n || 161).map(i => { const v = o.xr[0] + i / ((q.n || 161) - 1) * (o.xr[1] - o.xr[0]); return [v, f(v)]; }).filter(v => v[1] >= o.yr[0] && v[1] <= o.yr[1]) : f; path(p.map(v => [X(v[0]), Y(v[1])]), { c: q.c || (q.role ? role(q.role).c : INK), w: q.w || 3, d: q.d }); },
+    dot(a, b, q = {}) { dot(X(a), Y(b), q); },
+    tri(a, b, a2, b2, q = {}) { hop(X(a), Y(b), X(a2), Y(b2), q); },
+    v(a, q = {}) { line(X(a), q.to == null ? o.y : Y(q.to), X(a), o.y + o.h, Object.assign({ d: '4 5', c: GREY, w: 1.5 }, q)); },
+    hz(b, q = {}) { line(o.x, Y(b), q.to == null ? o.x + o.w : X(q.to), Y(b), Object.assign({ d: '4 5', c: GREY, w: 1.5 }, q)); },
+  };
+  return P;
+}
+function hop(x1, y1, x2, y2, o = {}) {
+  const s = o.s || 20, down = y2 > y1;
+  path([[x1, y1], [x2, y1], [x2, y2]], { f: LIT, c: 'none', w: 0, z: true });
+  if (o.slant !== false) line(x1, y1, x2, y2, { w: 2, c: GREY });
+  if (Math.abs(x2 - x1) > 1) line(x1, y1, x2, y1, { w: 3.5 });
+  if (Math.abs(y2 - y1) > 1) line(x2, y1, x2, y2, { w: 3.5, c: HOT });
+  if (o.across) T((x1 + x2) / 2, down ? y1 - 12 : y1 + s + 8, o.across, { s, a: 'middle' });
+  if (o.change) T(x2 + (o.right === false ? -12 : 12), (y1 + y2) / 2 + s * .35, o.change, { s, a: o.right === false ? 'end' : 'start', c: '#b84300' });
+}
+
+function icon(name, x, y, h, o = {}) {
+  const d = ICONS[name]; if (!d) throw new Error('no icon ' + name);
+  const [bx, by, bw, bh] = d.box, k = h / bh;
+  const g = E('g', { class: 'icon', transform: `translate(${x},${y}) rotate(${o.turn || 0}) scale(${o.face === -1 ? -k : k},${k}) translate(${-(bx + bw / 2)},${-(by + bh)})`, opacity: o.op });
+  g.innerHTML = d.svg; return g;
+}
+const hopper = (x, y, h = 46, o = {}) => icon('grasshopper', x, y, h, o);                          // its feet at (x, y)
+const cross = (x, y, r = 11, o = {}) => { line(x - r, y - r, x + r, y + r, { w: 5, c: o.c || HOT }); line(x - r, y + r, x + r, y - r, { w: 5, c: o.c || HOT }); };
+
+const person = (x, y, h, o = {}) => { const c = o.c || GREY, r = h * .15; E('circle', { cx: x, cy: y - h + r, r, fill: c }); path(`M${x - h * .22},${y} V${y - h * .42} A${h * .22},${h * .22} 0 0 1 ${x + h * .22},${y - h * .42} V${y} Z`, { f: c, c: 'none', w: 0 }); };
+function die(x, y, a = 54, n = 5) {
+  box(x - a / 2, y - a / 2, a, a, { r: a * .18, w: 3 });
+  const d = a * .27, p = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [0, 0], [-1, 1], [1, -1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] }[n];
+  p.forEach(([i, j]) => E('circle', { cx: x + i * d, cy: y + j * d, r: a * .085, fill: INK }));
+}
+function code(x, y, w, text, o = {}) {
+  const lines = text.replace(/\n+$/, '').split('\n'), nums = o.nums !== false, left = nums ? 44 : 14, long = Math.max(...lines.map(l => l.length)), s = Math.min(o.s || 18, (w - left - 14) / (long * .602)), lh = s * 1.42, h = lines.length * lh + 20, first = o.first || 1;
+  const Y = i => y + 10 + (i - first) * lh, both = v => !v ? [] : Array.isArray(v[0]) ? v : [v], pairs = both(o.lit), dim = both(o.pale);
+  box(x, y, w, h, { f: '#f4f6f8', c: PALE, w: 1.5 });
+  pairs.forEach(([a, b]) => box(x + 2, Y(a), w - 4, (b - a + 1) * lh, { f: LIT, c: 'none', w: 0, r: 2 }));
+  lines.forEach((l, k) => {
+    if (o.upto != null && k >= o.upto) return;
+    const i = first + k, base = Y(i) + lh * .5 + s * .35;
+    if (nums) T(x + 32, base, String(i), { s: Math.max(15.5, s * .8), a: 'end', c: GREY });
+    if (!l.trim()) return;
+    const e = E('text', { class: 't', 'data-s': s, x: x + left, y: base, 'font-family': FONT.mono, 'font-size': s, 'xml:space': 'preserve', fill: dim.some(([a, b]) => i >= a && i <= b) ? PALE : INK }); e.style.whiteSpace = 'pre'; e.textContent = l;
+  });
+  return { x, y, w, h, s, cy: i => Y(i) + lh / 2, end: i => x + left + (lines[i - first] || '').length * s * .602, right: x + w, bottom: y + h };
+}
+
+const TYPED = {}, TRIED = {}, MOUSE = matchMedia('(hover: hover) and (pointer: fine)').matches;
+let FIELD = null, FIELDS = [];
+const typed = (id, value) => TYPED[id] == null ? value : TYPED[id], tried = id => TRIED[id] || [];
+function field(o) {
+  const v = typed(o.id, o.value), w = o.w || 150, h = 54, col = role(o.role || 'theta').t;
+  if (o.label) T(o.x, o.y - 12, o.label, { s: 22 });
+  if (o.unit) T(o.x + w + 12, o.y + h / 2 + 9, o.unit, { s: 26 });
+  box(o.x, o.y, w, h, { r: 4 });
+  if (STILL) { T(o.x + 14, o.y + h / 2 + 11, String(v), { s: 30, b: true, c: col }); return v; }
+  const e = document.createElement('input');
+  Object.assign(e, { className: 'field', type: 'text', inputMode: 'decimal', autocomplete: 'off', spellcheck: false, maxLength: 7, value: String(v) });
+  e.setAttribute('aria-label', o.label || o.id); e.style.cssText = `left:${o.x}px;top:${o.y}px;width:${w}px;height:${h}px;color:${col}`;
+  const me = { o, e, was: String(v) }; e.onfocus = () => { FIELD = me; }; e.oninput = () => { FIELD = me; wrong(null); };
+  e.onkeydown = ev => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const untouched = e.value === me.was, k = ev.key; ev.stopPropagation();
+    if (k === 'Enter' || k === 'PageDown' || untouched && (k === 'ArrowRight' || k === ' ')) { ev.preventDefault(); next(); }
+    else if (k === 'PageUp' || untouched && k === 'ArrowLeft') { ev.preventDefault(); back(); }
+    else if (k === ' ') ev.preventDefault();
+    else if (k === 'Escape') { e.value = me.was; wrong(null); e.blur(); }
+  };
+  LAYER.host.appendChild(e); FIELDS.push(me); if (!FIELD || o.now) FIELD = me;
+  if (o.now && MOUSE) setTimeout(() => { if (e.isConnected) { e.focus({ preventScroll: true }); e.select(); } }, 0);
+  return v;
+}
+function wrong(str) {
+  const f = FIELD; if (f.hint) { f.hint.remove(); f.hint = null; }
+  if (!str) return;
+  const d = f.hint = document.createElement('div'); d.className = 'hint'; d.textContent = str; d.style.cssText = `left:${f.o.x}px;top:${f.o.y + 60}px`; LAYER.host.appendChild(d);
+}
+function take() {
+  let on = true;
+  for (const f of FIELDS) {
+    if (!f.e.isConnected || f.e.value === f.was) continue;
+    const o = f.o, str = f.e.value.trim().replace(',', '.').replace(/^\+/, ''), v = /^(\d+\.?\d*|\.\d+)$/.test(str) ? Number(str) : NaN;
+    if (!(o.min == null ? v > 0 : v >= o.min) || v > (o.max == null ? 1e6 : o.max)) { FIELD = f; wrong(o.hint || 'Type a positive number, such as 6.5.'); f.e.focus({ preventScroll: true }); f.e.select(); return false; }
+    const same = v === typed(o.id, o.value); TYPED[o.id] = v; if (!same) TRIED[o.id] = tried(o.id).concat(v);
+    if (!o.go && !same) on = false;
+  }
+  if (!on) redraw();
+  return on;
+}
+
+const part = (id, slides) => { const p = PAGE.parts.find(q => q.id === id); if (!p) throw new Error('no part ' + id); p.slides = (p.slides || []).concat(slides); };
+const SCREENS = [];
+function collect() {
+  let no = 0;
+  PAGE.parts.forEach((p, i) => {
+    if (PAGE.only && p.first) no = p.first - 1;
+    const add = (s, k) => SCREENS.push(Object.assign({ part: i, k, key: p.id + '.' + k }, s));
+    add({ kind: 'sep', title: p.name, clicks: 1, draw: () => separator(p, i) }, 0);
+    if (p.kind === 'live') liveScreens(p).forEach((s, k) => add(s, k + 1));
+    else (p.slides || []).forEach((s, k) => add(Object.assign({ kind: 'slide', no: ++no }, s), k + 1));
+  });
+  SCREENS.total = no;
+}
+function separator(p, i) {
+  if (p.group) T(40, 128, p.group, { s: 30, b: true, c: GREY });
+  T(40, 200, p.name, { s: 54, b: true, w: 700 });
+  T(40, 200 + 64 * layout(p.name, 54, { b: true, w: 700 }).length, p.what, { s: 26, w: 640, c: GREY });
+  if (p.aside) return;
+  let y = p.group ? 72 : 114;
+  PAGE.parts.forEach((q, k) => {
+    if (q.aside) return;
+    if (q.group && opens(k)) { y += k ? 84 : 56; T(780, y, q.group, { s: 24, b: true, c: q.group === p.group ? INK : GREY }); }
+    y += 56;
+    if (k === i) box(780, y - 34, 460, 48, { f: LIT, c: LIT, r: 6 });
+    T(800, y, q.name, { s: Math.min(24, 24 * 422 / width(q.name, 24, { b: true })), b: k === i, c: k === i ? INK : GREY });
+  });
+}
+const opens = k => k === 0 || PAGE.parts[k].group !== PAGE.parts[k - 1].group;
+const framesOf = (s, c) => s.play && s.play[c] ? s.play[c][0] : 1;
+let TIMER = null;
+const titleOf = s => typeof s.title === 'function' ? s.title() : s.title;
+function render(s, c, host, still, f) {
+  host.textContent = ''; STILL = still; SCREEN = s; s.click = c; FIELD = null; FIELDS = [];
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 1280 720'); svg.setAttribute('width', 1280); svg.setAttribute('height', 720); host.appendChild(svg);
+  LAYER = { svg, host }; G = svg;
+  if (s.kind !== 'sep') T(40, 52, titleOf(s), { s: 34, b: true });
+  try { s.draw(c, s, f || framesOf(s, c)); if (off(s)) chip(1240, 18, off(s).back, addressOf(...home(s)), { a: 'end', back: true, s: 20 }); } catch (e) { T(40, 400, 'ERROR ' + e.message, { s: 26, c: '#cc0000', w: 1200 }); console.error(`${s.key} click ${c}: ${e.stack || e.message}`); }
+}
+
+let NOW = 0, CLICK = 1, DRAWN = false, HOME = null;
+const $ = id => document.getElementById(id);
+const off = s => PAGE.parts[s.part].aside;
+const home = s => { if (HOME) return HOME; const i = SCREENS.map(q => PAGE.parts[q.part].id).lastIndexOf(off(s).of); return [i, SCREENS[i].clicks]; };
+const beyond = d => { const s = SCREENS[NOW], t = SCREENS[NOW + d]; return t && (off(t) ? t.part === s.part : !off(s)) ? NOW + d : -1; };
+const nameOf = s => s.kind === 'sep' ? PAGE.parts[s.part].name : `${s.no || s.k}  ${titleOf(s)}`;
+const goesOn = () => { const s = SCREENS[NOW]; return CLICK === s.clicks && beyond(1) < 0 && off(s) ? 'Return' : s.next ? s.next(CLICK) : 'Next'; };
+const addressOf = (i, c) => { const s = SCREENS[i]; return '#' + (s.kind === 'slide' ? s.no + '.' + c : s.kind === 'live' ? `${PAGE.parts[s.part].id}.${s.k}.${c}` : PAGE.parts[s.part].id); };
+const address = () => addressOf(NOW, CLICK);
+function redraw() {
+  clearTimeout(TIMER);
+  const s = SCREENS[NOW]; render(s, CLICK, $('stage'), false); DRAWN = true;
+  const last = CLICK === s.clicks && beyond(1) < 0, p = PAGE.parts[s.part], n = p.kind === 'live' ? `step ${s.k} of ${p.steps.length}` : `slide ${s.no} of ${SCREENS.total}`;
+  $('pos').textContent = s.kind === 'sep' ? p.name : `${n}${s.clicks > 1 ? `, click ${CLICK} of ${s.clicks}` : ''}`;
+  SCREENS.forEach((q, k) => { if (typeof q.title === 'function') $('jump').options[k].textContent = nameOf(q); });
+  $('jump').value = NOW; $('back').disabled = NOW === 0 && CLICK === 1;
+  $('next').textContent = goesOn(); $('next').disabled = last && !off(s);
+  document.querySelectorAll('#parts button').forEach((b, i) => b.classList.toggle('on', off(s) ? PAGE.parts[i].id === off(s).of : i === s.part));
+  if (location.hash !== address()) history.replaceState(null, '', address());
+}
+function go(i, c) { const k = clamp(i, 0, SCREENS.length - 1), t = SCREENS[k]; if (DRAWN && off(t) && !off(SCREENS[NOW])) HOME = [NOW, CLICK]; NOW = k; CLICK = clamp(c === 'last' ? t.clicks : c || 1, 1, t.clicks); if (t.enter) t.enter(); redraw(); }
+function next() { if (!take()) return; const s = SCREENS[NOW]; if (s.onnext && s.onnext(CLICK)) return; if (CLICK < s.clicks) { CLICK++; redraw(); } else if (beyond(1) >= 0) go(NOW + 1, 1); else { if (off(s)) go(...home(s)); return; } play(); }
+function play() {
+  const s = SCREENS[NOW], n = framesOf(s, CLICK), t0 = performance.now(); let f = 0; if (n < 2) return;
+  const tick = () => { render(s, CLICK, $('stage'), false, ++f); if (f < n) TIMER = setTimeout(tick, t0 + f * s.play[CLICK][1] - performance.now()); }; tick();
+}
+function back() { const s = SCREENS[NOW]; if (CLICK > 1) { CLICK--; redraw(); } else if (beyond(-1) >= 0) go(NOW - 1, 'last'); else if (off(s)) go(...home(s)); }
+function open(h) {
+  const q = decodeURIComponent(h.replace(/^#/, '')), m = /^(\d+)(?:\.(\d+))?$/.exec(q);
+  if (m) { const i = SCREENS.findIndex(s => s.no === +m[1]); if (i >= 0) return go(i, +m[2] || 1); }
+  const w = q.split('.'), p = PAGE.parts.findIndex(x => x.id === w[0]);
+  if (p >= 0) { const i = SCREENS.findIndex(s => s.part === p && s.k === (+w[1] || 0)); if (i >= 0) return go(i, +w[2] || 1); }
+  go(0, 1);
+}
+function fit() {
+  const bar = $('bar'), parts = $('parts'); parts.style.display = ''; if (bar.scrollWidth > bar.clientWidth) parts.style.display = 'none';
+  const b = $('room').getBoundingClientRect(), k = Math.min(b.width / 1280, b.height / 720), s = $('stage'); s.style.transform = `translate(${(b.width - 1280 * k) / 2}px, ${(b.height - 720 * k) / 2}px) scale(${k})`;
+}
+const shown = n => n > 12 ? [...range(10), n - 1] : range(n);
+function sheet(q, tile) {
+  const m = /^([^.]+)(?:\.(\d+)(?:-(\d+))?)?$/.exec(q), i = PAGE.parts.findIndex(p => p.id === m[1]), a = m[2] ? +m[2] : 0, b = m[3] ? +m[3] : m[2] ? a : 1e9;
+  document.body.className = 'sheet'; document.body.textContent = '';
+  if (i < 0) { document.body.textContent = 'no part ' + m[1]; return; }
+  SCREENS.filter(s => s.part === i && s.k >= a && s.k <= b).forEach(s => range(s.clicks).forEach(k => shown(framesOf(s, k + 1)).forEach(g => {
+    const f0 = g + 1 < framesOf(s, k + 1) ? g + 1 : 0, name = `${s.no || s.k}.${k + 1}` + (f0 ? ' frame ' + f0 : ''), d = document.createElement('div'), l = document.createElement('b'), f = document.createElement('div'), h = document.createElement('div');
+    d.className = 'tile'; f.style.width = tile + 'px'; f.style.height = tile * .5625 + 'px'; h.className = 'host'; h.style.transform = `scale(${tile / 1280})`; h.dataset.at = name;
+    l.textContent = name; f.appendChild(h); d.append(l, f); document.body.appendChild(d); render(s, k + 1, h, true, f0);
+  })));
+  document.body.dataset.ready = 1;
+}
+window.addEventListener('DOMContentLoaded', () => {
+  collect();
+  const q = new URLSearchParams(location.search);
+  if (q.has('sheet')) { sheet(q.get('sheet'), +q.get('w') || 480); return; }
+  PAGE.parts.forEach((p, i) => {
+    const b = document.createElement('button'); b.textContent = p.short || p.name; b.onclick = () => go(SCREENS.findIndex(s => s.part === i), 1); if (i && opens(i)) b.className = 'opens'; if (!p.aside) $('parts').appendChild(b);
+    const o = document.createElement('optgroup'); o.label = (p.group ? p.group + ': ' : '') + p.name;
+    SCREENS.forEach((s, k) => { if (s.part === i) { const e = document.createElement('option'); e.value = k; e.textContent = nameOf(s); o.appendChild(e); } });
+    $('jump').appendChild(o);
+  });
+  $('jump').onchange = e => { go(+e.target.value, 1); e.target.blur(); };
+  $('next').onclick = next; $('back').onclick = back;
+  $('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); };
+  $('stage').addEventListener('click', e => { if (e.target.closest('input, textarea, button, a') || SCREENS[NOW].kind === 'live' || String(getSelection())) return; next(); });
+  window.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('textarea, select, input') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.target.tagName === 'BUTTON' && e.key !== 'ArrowRight' && e.key !== 'PageDown') return; e.preventDefault(); next(); }
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); back(); }
+  });
+  window.addEventListener('resize', fit); window.addEventListener('hashchange', () => { if (location.hash !== address()) open(location.hash); });
+  new ResizeObserver(fit).observe($('room'));
+  fit(); open(location.hash);
+});
+
+const MONO = str => '`' + str + '`';
+function task(str, o = {}) {
+  const s = o.s || 21, w = o.w || 1200, x = o.x || 40, y = o.y || 72, lines = layout(str, s, { w: w - 28 }).length, h = lines * s * 1.28 + 14;
+  box(x, y, w, h, { r: 4, w: 1.5 }); T(x + 14, y + 7 + s * .95, str, { s, w: w - 28 });
+  return y + h;
+}
+function vari(x, y, name, value, o = {}) {
+  const w = o.w || 150, h = o.h || 92, r = role(o.empty ? 'plain' : o.role), pale = o.empty || o.pale, text = v => typeof v === 'number' ? num(v, o.dp == null ? 4 : o.dp) : String(v);
+  box(x, y, w, h, { f: o.empty ? WHITE : r.f, c: pale ? PALE : r.c, d: o.empty ? '7 6' : undefined, r: 6 });
+  if (name[0] === '@') F(x + 10, y + 25, name, { s: 26, c: pale ? PALE : o.nc }); else T(x + 10, y + 23, MONO(name), { s: o.ns || 21, c: pale ? PALE : INK });
+  if (o.old != null) { const q = T(x + w - 10, y + 24, text(o.old), { s: 20, a: 'end', c: GREY }); line(q.x - 3, y + 17, q.x + q.w + 3, y + 17, { w: 2.5, c: HOT }); }
+  const str = o.empty || value == null ? '' : text(value);
+  let s = o.s || 34; while (str && s > 14 && width(str, s, { b: true }) > w - 16) s -= 1;
+  if (str) T(x + w / 2, y + 24 + (h - 24) / 2 + s * (o.sub ? .2 : .34), str, { s, b: true, a: 'middle', c: o.pale ? PALE : r.t });
+  if (o.sub) T(x + w / 2, y + h - 9, o.sub, { s: 17, a: 'middle', c: pale ? PALE : r.t });
+  if (o.note) T(x + w / 2, y + h + 22, o.note, { s: 18, a: 'middle', c: pale ? PALE : GREY });
+  if (o.ring) ring(x, y, w, h);
+  return { x, y, w, h, l: x, r: x + w, t: y, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+function wire(a, b, o = {}) {
+  const p = (q, side, k = .5) => side === 'r' ? [q.r, q.t + k * q.h] : side === 'l' ? [q.l, q.t + k * q.h] : side === 't' ? [q.l + k * q.w, q.t] : [q.l + k * q.w, q.b];
+  const from = p(a, o.from || 'r', o.k), to = p(b, o.to || 'l', o.k2), g = (q, side, d) => side === 'r' ? [q[0] + d, q[1]] : side === 'l' ? [q[0] - d, q[1]] : side === 't' ? [q[0], q[1] - d] : [q[0], q[1] + d];
+  arrow([g(from, o.from || 'r', 4), ...(o.via || []), g(to, o.to || 'l', 4)], { w: 2.5, c: o.c, d: o.d });
+}
+function output(x, y, w, lines, o = {}) {
+  const s = o.s || 20, lh = s * 1.4, h = Math.max(o.rows || 1, lines.length) * lh + 14, bad = o.bad;
+  if (o.name !== '') T(x, y - 10, o.name || 'the program prints', { s: 18, c: GREY });
+  line(x, y, x, y + h, { w: 5, c: bad ? '#cc0000' : ROLES.yhat.c });
+  lines.forEach((l, i) => T(x + 14, y + 7 + i * lh + s * 1.02, MONO(l), { s: s / .9, c: bad ? '#a00000' : INK }));
+  return { x, y, w, h, bottom: y + h, right: x + w };
+}
+function vote(x, y, w, options, o = {}) {
+  const h = o.h || 50, gap = 12, X = i => x + (o.across ? i * (w + 16) : 0), Y = i => y + (o.across ? 0 : i * (h + gap));
+  options.forEach((t, i) => {
+    const on = o.show && i === o.right, off = o.show && !on, s = o.s || 22;
+    box(X(i), Y(i), w, h, { f: on ? LIT : WHITE, r: 6, c: off ? PALE : INK, w: on ? 4 : 2 });
+    T(X(i) + 16, Y(i) + h / 2 + s * .36, 'ABCD'[i], { s, b: true, c: off ? PALE : INK }); T(X(i) + 48, Y(i) + h / 2 + s * .36, t, { s, c: off ? PALE : INK });
+  });
+  return { x, y, cx: i => X(i) + w / 2, cy: i => Y(i) + h / 2, bottom: Y(o.across ? 0 : options.length - 1) + h, right: X(o.across ? options.length - 1 : 0) + w };
+}
+function again(c, from, to, o = {}) { const x = c.right + 3, d = o.d || 30; arrow([[x, c.cy(from)], [x + d, c.cy(from)], [x + d, c.cy(to)], [x + 2, c.cy(to)]], { w: o.w || 3, c: o.c || HOT }); }
+function quote(x, y, w, words, source, o = {}) {
+  const s = o.s || 28, b = T(x + 24, y + s, words, { s, w: w - 24, lh: 1.34 }), end = b.y + b.h + 4;
+  line(x, y + 4, x, end, { w: 5, c: PALE }); const e = T(x + 24, end + 26, source, { s: 18, c: GREY, w: w - 24 });
+  return { x, y, w, bottom: e.y + e.h };
+}
+
+const LAND = { L: t => 50 + 38.2 * Math.cos(Math.PI * t / 6), eps: .01, alpha: .05, low: 6, start: 3, ends: [-.8, 10.4], squeeze: 10 };
+const SQUEEZED = 'heights drawn ' + LAND.squeeze + ' times smaller';
+const FOG = '#e9edf0';
+LAND.nabla = t => (LAND.L(t + LAND.eps) - LAND.L(t)) / LAND.eps;
+LAND.jump = t => t - LAND.alpha * LAND.nabla(t);
+function leap([a, b], [c, d], q = {}) {
+  const up = q.up || 40 + Math.abs(c - a) * .25, m = [(a + c) / 2, Math.min(b, d) - up];
+  arrow(range(25).map(i => i / 24).map(u => [(1 - u) ** 2 * a + 2 * u * (1 - u) * m[0] + u * u * c, (1 - u) ** 2 * b + 2 * u * (1 - u) * m[1] + u * u * (d - 6)]), { c: q.c || HOT, w: q.w || 3 });
+}
+function land(o) {
+  const L = o.L || LAND.L, axes = o.axes !== false, names = o.names !== false, [e0, e1] = LAND.ends;
+  const P = plot({ x: o.x, y: o.y, w: o.w, h: o.h, xr: o.xr || LAND.ends, yr: o.yr || [0, 118], xt: o.xt || (axes ? range(11) : []), xf: o.xf, yt: axes ? [0, 20, 40, 60, 80, 100] : [], xl: axes && names ? '@theta: distance from the lighthouse, in m' : '', yl: axes && names ? '@L(@theta): altitude, in m' : '', f: '#ffffff', s: o.s, bare: !axes });
+  let pts = range(481).map(i => e0 + i / 480 * (e1 - e0)).map(t => [P.x(t), P.y(L(t))]), under = [[P.x(e1), o.y + o.h], [P.x(e0), o.y + o.h]];
+  if (o.see) {
+    const h = o.size || 44, cx = P.x(o.at), cy = P.y(L(o.at)) - .15 * h, r = 1.42 * h;
+    box(o.x, o.y, o.w, o.h, { f: FOG, c: 'none', w: 0, r: 0 }); dot(cx, cy, { r, f: WHITE, c: 'none' });
+    pts = pts.filter(([x, y]) => Math.hypot(x - cx, y - cy) <= r); P.clear = [cx, cy, r];
+    const turn = ([x, y]) => Math.atan2(y - cy, x - cx), a = turn(pts[pts.length - 1]), b = (turn(pts[0]) + 2 * Math.PI) % (2 * Math.PI);
+    under = range(41).map(i => a + (b - a) * i / 40).map(q => [cx + r * Math.cos(q), cy + r * Math.sin(q)]);
+  }
+  path(pts.concat(under), { f: '#efe5d3', c: 'none', w: 0, z: true });
+  path(pts, { w: 3.5, c: '#7a5c2e' });
+  if (axes) { line(o.x, o.y + o.h, o.x + o.w, o.y + o.h); line(o.x, o.y, o.x, o.y + o.h); }
+  P.on = t => [P.x(t), P.y(L(t))];
+  P.tilt = t => { const [a, b] = P.on(t - .05), [c, d] = P.on(t + .05); return clamp(Math.atan2(d - b, c - a) * 180 / Math.PI, -64, 64); };
+  P.stand = (t, q = {}) => { const [x, y] = P.on(t); hopper(x, y - 1, q.size || o.size || 44, { turn: P.tilt(t), op: q.op, face: q.face }); };
+  P.jump = (t0, t1, q) => leap(P.on(t0), P.on(t1), q);
+  if (o.house !== false && !o.see) icon('lighthouse', P.x(0), P.on(0)[1] + 3, o.house_h || o.h * .26);
+  if (o.low) { const [x, y] = P.on(LAND.low); cross(x, y); }
+  if (o.pale != null) P.stand(o.pale, { op: .28 });
+  if (o.at != null) P.stand(o.at);
+  return P;
+}
+function closeup(o) {
+  const k = o.k || 200, d = o.d == null ? LAND.nabla(o.t) / LAND.squeeze : o.d, X = q => o.x + q * k, Y = q => o.y - q * d * k;
+  const [fx, fy, fw, fh] = o.frame, corners = [[fx, fy], [fx + fw, fy], [fx + fw, fy + fh], [fx, fy + fh]], deep = ([x, y]) => y - Y((x - o.x) / k), ground = [], rim = [];
+  corners.forEach((p, i) => {
+    const q = corners[(i + 1) % 4], a = deep(p), b = deep(q), u = a / (a - b), m = [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])];
+    if (a >= 0) ground.push(p);
+    if (a * b < 0) { ground.push(m); rim.push(m); }
+  });
+  path(ground, { f: '#efe5d3', c: 'none', w: 0, z: true });
+  line(...rim[0], ...rim[1], { w: 3.5, c: '#7a5c2e' });
+  if (o.across != null || o.change != null) hop(X(0), Y(0), X(1), Y(1), { across: o.across, change: o.change, s: o.s, slant: false });
+  if (o.size !== 0) hopper(X(0), Y(0) - 1, o.size || 60, { turn: -Math.atan(d) * 180 / Math.PI });
+  return { x: X, y: Y, d };
+}
+
+
+{
+const VIOLET = ROLES.test.t, OLIVE = ROLES.valid.t;
+const tint = c => G.lastChild.querySelectorAll('tspan').forEach(t => { if (t.getAttribute('font-family') === FONT.serif) t.setAttribute('fill', c); });
+const tinted = (c, x, y, w, str, o) => { note(x, y, w, str, o); tint(c); };
+const envelope = (x, y, w, open) => icon(open ? 'envelope_open' : 'envelope', x, y, w * (open ? 1.06 : .66));
+
+const ROW = { x: 150, y: 340, cw: 116, ch: 70 };
+const HEADS = [['waiting', 'to buy', 'buy'], ['waiting', 'to sell', 'sell'], ['bought', 'at once', 'cart'], ['sold', 'at once', 'hammer'], ['', 'traded', 'bars']];
+const WALK = N.walk.map((v, i) => [i, v]);
+
+function mark(kind, x, y) {
+  if (kind === 'buy' || kind === 'sell') { person(x - 9, y, 30); E('circle', { cx: x + 13, cy: y - 9, r: 8, fill: kind === 'sell' ? GREY : WHITE, stroke: GREY, 'stroke-width': 3 }); }
+  if (kind === 'cart') icon('cart', x, y, 28);
+  if (kind === 'hammer') {
+    line(x - 16, y - 2, x + 14, y - 2, { w: 5, c: GREY }); line(x - 10, y - 8, x + 6, y - 22, { w: 4, c: GREY });
+    group({ transform: `rotate(48 ${x + 6} ${y - 22})` }, () => box(x - 5, y - 30, 22, 14, { f: GREY, c: GREY, r: 2 }));
+  }
+  if (kind === 'bars') [10, 18, 28].forEach((h, k) => box(x - 17 + k * 12, y - h, 10, h, { f: GREY, c: GREY, w: 0, r: 1 }));
+}
+
+function five() {
+  HEADS.forEach(([a, b, kind], k) => {
+    const x = ROW.x + (k + .5) * ROW.cw;
+    if (a) T(x, 258, a, { s: 21, a: 'middle' });
+    T(x, 282, b, { s: 21, a: 'middle' });
+    mark(kind, x, 327);
+    cell(ROW.x + k * ROW.cw, ROW.y, ROW.cw, ROW.ch, N.public[k], { role: 'data', s: 30 });
+  });
+}
+
+function moveCell(v) {
+  T(1115, 282, '@y', { s: 48, a: 'middle' });
+  arrow([[1115, 314], [1115, 296]], { w: 4 }); arrow([[1115, 314], [1115, 332]], { w: 4 });
+  cell(1050, ROW.y, 130, ROW.ch, v, { role: 'data', s: 30 });
+}
+
+function firm(x, y, h) {
+  const w = h * .55, left = x - w;
+  box(left, y - h, w, h, { r: 4, w: 3 });
+  range(5).forEach(i => range(3).forEach(j => box(left + w * (.14 + .28 * j), y - h * (.9 - .17 * i), w * .16, h * .09, { f: GREY, c: GREY, w: 0, r: 1 })));
+  box(x, y - h * .5, h * .55, h * .38, { r: 4, w: 3 });
+  path([[x + h * .07, y - h * .2], [x + h * .19, y - h * .34], [x + h * .29, y - h * .27], [x + h * .47, y - h * .43]], { w: 3 });
+  line(x + h * .27, y - h * .12, x + h * .27, y, { w: 5 }); line(x + h * .12, y, x + h * .43, y, { w: 5 });
+}
+
+function token(x, y, r) {
+  E('circle', { cx: x, cy: y, r, fill: WHITE, stroke: INK, 'stroke-width': 4 });
+  E('circle', { cx: x, cy: y, r: r * .72, fill: 'none', stroke: GREY, 'stroke-width': 3 });
+  path([[x, y - r * .4], [x + r * .28, y], [x, y + r * .4], [x - r * .28, y]], { z: true, f: GREY, c: GREY });
+}
+
+function prices(x, y, w, h, o = {}) {
+  const P = plot({ x, y, w, h, xr: [0, 40], yr: o.yr || [99, 102], xt: o.xt || [0, 10, 20, 30, 40], yt: o.yt || [99, 100, 101, 102], xl: o.xl, yl: 'example price, in dollars', s: o.s });
+  if (o.lit) box(P.x(N.minute - .6), y, P.x(N.minute + .6) - P.x(N.minute - .6), h, { f: LIT, c: 'none', w: 0, r: 0 });
+  P.curve(WALK.slice(0, o.upto), { w: 3 });
+  return P;
+}
+
+function slice(x, y, a, b, dir, f) {
+  const X = u => x + dir * 13 * (2 * u - 1), h = u => 13 * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2)), u = range(13).map(i => a + (b - a) * i / 12);
+  path(u.map(v => [X(v), y - h(v)]).concat(u.slice().reverse().map(v => [X(v), y + h(v)])), { z: true, f, c: 'none', w: 0 });
+}
+
+function queue(y, n, dir, took = 0, now = false) {
+  const x0 = dir > 0 ? 704 : 576;
+  range(Math.ceil(n)).forEach(k => {
+    const x = x0 + dir * 30 * k, whole = Math.min(1, n - k), taken = clamp(took - k, 0, whole);
+    if (whole < 1) E('circle', { cx: x, cy: y, r: 12.2, fill: WHITE, stroke: GREY, 'stroke-width': 1.6 });
+    if (whole > taken) slice(x, y, taken, whole, dir, GREY);
+    if (taken > 0) slice(x, y, 0, taken, dir, now ? HOT : PALE);
+  });
+  person(x0 + dir * (30 * Math.ceil(n) - 2), y + 18, 38);
+}
+
+function book(c, o = {}) {
+  const P = prices(419, 135, 340, 105, { yt: [100, 102], xt: [0, 20, 40], s: 16, lit: true });
+  T(772, 246, 'time, in minutes', { s: 18 });
+  line(P.x(N.minute), 240, P.x(N.minute), 278, { c: GREY, w: 2 });
+  const at = o.price || 457, y = [308, 356, 404, 510, 558, 606];
+  [103, 102, 101, 100, 99, 98].forEach((v, i) => T(640, y[i] + 12, num(v), { s: 34, b: true, a: 'middle', c: at === y[i] ? PALE : INK }));
+  queue(y[3], N.public[0], -1, ...(o.bids || [])); queue(y[4], 7, -1); queue(y[5], 10, -1);
+  T(168, 476, 'buyers', { s: 22 });
+  if (c > 1) { queue(y[0], 10, 1); queue(y[1], 6, 1); queue(y[2], N.public[1], 1, ...(o.asks || [])); T(1000, 280, 'sellers', { s: 22, a: 'end' }); }
+  if (c > 2) {
+    box(600, at - 20, 80, 40, { f: 'none', c: GREY, d: '7 5' });
+    T(574, at + 7, 'price', { s: 22, a: 'end' }); path([[580, at - 7], [592, at], [580, at + 7]], { z: true, f: INK, w: 0, c: 'none' });
+  }
+  if (c > 3) { T(166, y[3] + 12, num(N.public[0]), { s: 34, b: true, a: 'end' }); T(996, y[2] + 12, num(N.public[1]), { s: 34, b: true }); }
+}
+
+function lock(x, y) {
+  path(`M${x - 12},${y - 6} V${y - 16} A12,12 0 0 1 ${x + 12},${y - 16} V${y - 6}`, { w: 5 });
+  box(x - 20, y - 8, 40, 32, { r: 5, w: 3 });
+  E('circle', { cx: x, cy: y + 6, r: 4, fill: INK }); line(x, y + 7, x, y + 15, { w: 3 });
+}
+
+function measure(y, words, inside) {
+  box(620, y, 80, 44, { r: 4, w: 1.5 });
+  inside(630, y);
+  T(718, y + 30, words, { s: 24 });
+}
+
+part('problem', [
+  { title: 'DRW', clicks: 3, draw(c) {
+    firm(250, 430, 150); T(250, 472, 'DRW', { s: 28, b: true, a: 'middle' });
+    if (c === 1) note(90, 540, 320, 'DRW: a firm in Chicago that buys and sells bonds, energy and farm products with its own money.', { to: [250, 484] });
+    if (c > 1) { arrow([[350, 360], [535, 360]], { w: 3 }); token(640, 360, 78); }
+    if (c === 2) note(470, 540, 340, 'DRW also trades crypto coins, such as Bitcoin: digital money, bought and sold on exchanges.', { to: [640, 442] });
+    if (c > 2) {
+      arrow([[745, 360], [925, 360]], { w: 3 });
+      box(940, 275, 200, 170, { f: 'none', c: GREY, d: '10 8' });
+      arrow([[1002, 358], [1002, 298]], { w: 9 }); arrow([[1002, 358], [1002, 422]], { w: 9 });
+      T(1085, 386, '?', { s: 76, b: true, a: 'middle', c: GREY });
+      note(860, 540, 360, "DRW ran an open competition on Kaggle, a website for such contests: predict where a coin's price moves.", { to: [1040, 447] });
+    }
+  } },
+
+  { title: 'Waiting to buy, waiting to sell', clicks: 4, draw(c) {
+    book(c);
+    if (c === 1) note(40, 560, 215, 'In this minute people wait to buy: each offers a price for some coins.', { to: [262, 606] });
+    if (c === 2) note(1030, 270, 210, 'Others wait to sell: each asks a price for some coins.', { to: [1018, 308] });
+    if (c === 3) {
+      note(750, 422, 350, 'Buyers offer at most 100, sellers ask at least 101: no trade yet.', { to: [684, 457] });
+      note(210, 352, 320, 'The price lies between the two.', { to: [544, 444] });
+    }
+    if (c === 4) {
+      note(40, 330, 240, 'Waiting to buy: the ' + num(N.public[0]) + ' coins wanted at the highest price offered.', { to: [132, 490] });
+      note(990, 450, 250, 'Waiting to sell: the ' + num(N.public[1]) + ' coins for sale at the lowest price asked.', { to: [1024, 424] });
+    }
+  } },
+
+  { title: num(N.secret) + ' secret numbers', clicks: 3, draw(c) {
+    five();
+    block(750, ROW.y, 260, ROW.ch, { role: 'data', cols: 40 });
+    span(750, 1010, 316, num(N.secret), { above: true, s: 26 });
+    firm(880, 262, 90);
+    if (c === 1) {
+      note(1000, 140, 230, 'DRW adds ' + num(N.secret) + ' numbers that its own trading systems compute.', { to: [936, 220] });
+      note(230, 470, 420, 'These five numbers are public: anyone can see them at the exchange.', { to: [440, 414] });
+    }
+    if (c > 1) {
+      lock(880, 372);
+      T(750, 440, 'X1', { s: 22 }); T(880, 440, '\u2026', { s: 22, a: 'middle' }); T(1010, 440, 'X' + N.secret, { s: 22, a: 'end' });
+    }
+    if (c === 2) {
+      note(1000, 140, 230, 'They are part of how DRW trades, so it keeps them secret.', { to: [936, 220] });
+      note(690, 484, 390, 'Their names are hidden, X1 to X' + N.secret + ': only DRW knows what each one measures.', { to: [880, 450] });
+    }
+    if (c === 3) {
+      measure(480, 'how far the price moved lately', (x, y) => path([[x, y + 34], [x + 14, y + 30], [x + 24, y + 33], [x + 40, y + 20], [x + 48, y + 23], [x + 60, y + 9]], { w: 3 }));
+      measure(540, 'how strongly it swings', (x, y) => path(range(9).map(i => [x + i * 7.5, y + (i % 2 ? 8 : i ? 36 : 22)]), { w: 3 }));
+      measure(600, 'how many more buyers than sellers', (x, y) => { box(x, y + 9, 56, 10, { f: GREY, c: GREY, w: 0, r: 1 }); box(x, y + 26, 30, 10, { f: WHITE, c: GREY, w: 2, r: 1 }); });
+      note(250, 530, 300, 'Firms compute numbers like these. The ' + num(N.secret) + ' of DRW stay unknown.', { to: [616, 562] });
+    }
+  } },
+
+  { title: 'The move that follows', clicks: 3, draw(c) {
+    const m = N.minute, P = prices(150, 175, 640, 310, { yr: [99, 101.5], yt: [99, 100, 101], xl: 'time, in minutes', lit: true, upto: m + 1 });
+    P.curve(WALK.slice(m), { c: PALE });
+    const x = P.x(m) - 165;
+    line(P.x(m), 485, P.x(m), 560, { c: GREY, w: 2 });
+    range(5).forEach(i => box(x + i * 46, 560, 46, 44, { role: 'data' }));
+    block(x + 230, 560, 100, 44, { role: 'data', cols: 16 });
+    T(P.x(m), 638, "this minute's numbers", { s: 22, a: 'middle' });
+    if (c === 1) note(860, 190, 300, "After each minute the coin's price moves on, up or down.", { to: [P.x(34), P.y(N.walk[34]) - 6] });
+    if (c > 1) {
+      const a = P.y(N.walk[m]), b = P.y(N.walk[m + 1]);
+      line(P.x(m), P.y(N.walk[m]), P.x(m + 1), P.y(N.walk[m + 1]), { c: HOT, w: 5 });
+      line(P.x(m), a, P.x(m + 1) + 14, a, { d: '4 4', c: ROLES.data.c });
+      arrow([[P.x(m + 1) + 8, a], [P.x(m + 1) + 8, b + 3]], { c: ROLES.data.c, w: 3 });
+      T(P.x(m + 1) + 22, b + 8, '@y', { s: 36 });
+      moveCell(c > 2 ? N.y : '');
+    }
+    if (c === 2) note(930, 450, 300, "@y: the move of the coin's price after the minute; above 0 up, below 0 down.", { to: [1115, 414] });
+    if (c === 3) note(950, 450, 310, 'Example: a move down, @y\u00a0=\u00a0' + num(N.y) + '. DRW does not say how it measures the move.', { to: [1115, 414] });
+  } },
+]);
+
+const DATA = { x: 420, y: 200, w: 200, h: 400, gap: 20, yx: 640, test: 815 };
+
+function side(y1, y2, x, str) { rise(y1, y2, x, ''); T(x - 10, (y1 + y2) / 2, str, { s: 20, a: 'middle', turn: -90 }); }
+
+function matrix(x, y, w, h, role) { block(x, y, w, h, { role, rows: Math.round(h / 14), cols: Math.max(1, Math.round(w / 14)) }); }
+
+function minutes(c) {
+  const { x, y, w, h, gap, yx } = DATA, train = (h - gap) * N.train / N.minutes, low = y + train + gap, last = c > 3 ? 'valid' : 'data';
+  span(x, x + w, y - 18, num(N.features), { above: true, s: 22 });
+  if (c < 3) {
+    matrix(x, y, w, h, 'data'); side(y, y + h, x - 16, num(N.minutes));
+    if (c > 1) matrix(yx, y, 22, h, 'data');
+    T(690, 412, c > 1 ? '@X, @y' : '@X', { s: 40 });
+    return;
+  }
+  matrix(x, y, w, train, 'data'); matrix(yx, y, 22, train, 'data');
+  matrix(x, low, w, y + h - low, last); matrix(yx, low, 22, y + h - low, last);
+  side(y, y + train, x - 16, num(N.train)); side(low, y + h, x - 16, num(N.valid));
+  T(690, y + train / 2 - 8, '@X_{train}', { s: 34 }); T(690, y + train / 2 + 40, '@y_{train}', { s: 34 });
+  if (c > 3) { T(690, low + 30, '@X_{valid}', { s: 34, c: OLIVE }); T(690, low + 72, '@y_{valid}', { s: 34, c: OLIVE }); }
+}
+
+function later() {
+  const { y, w, h, test } = DATA, th = h * N.test / N.minutes;
+  span(test, test + w, y - 18, num(N.features), { above: true, s: 22 });
+  matrix(test, y, w, th, 'test'); side(y, y + th, test - 16, num(N.test));
+  box(test + w + 20, y, 22, th, { f: 'none', c: ROLES.test.c, d: '6 5' });
+  T(1096, 272, '@X_{test}', { s: 34, c: VIOLET });
+  T(1160, 364, '@y_{test}', { s: 34, a: 'middle', c: VIOLET });
+  envelope(1160, 464, 124);
+  T(1160, 494, 'Kaggle', { s: 22, a: 'middle' });
+}
+
+function stack(x, y, cells, role) { cells.forEach((v, k) => cell(x + k * 74, y, k === 5 ? 60 : 74, 42, v, { role, s: 22 })); }
+
+part('problem', [
+  { title: 'One minute, one row', clicks: 4, draw(c) {
+    five();
+    T(126, ROW.y + 50, '@x', { s: 52, a: 'end' });
+    moveCell(N.y);
+    if (c > 1) {
+      const x = ROW.x + 5 * ROW.cw;
+      T(x + ROW.cw / 2, 258, 'and ' + num(N.secret), { s: 21, a: 'middle' }); T(x + ROW.cw / 2, 282, 'more', { s: 21, a: 'middle' });
+      at(x + ROW.cw / 2, 316, .65, () => lock(0, 0));
+      cell(x, ROW.y, ROW.cw, ROW.ch, '\u2026', { role: 'data', s: 34 });
+      if (c < 4) span(ROW.x, x + ROW.cw, 440, num(N.features), { s: 26 });
+    }
+    if (c === 1) note(230, 480, 420, 'One minute as a row @x: first its five public numbers.', { to: [440, 412] });
+    if (c === 2) note(330, 500, 420, 'Then its ' + num(N.secret) + ' secret numbers: ' + num(N.features) + ' in all.', { to: [498, 478] });
+    if (c === 3) note(930, 480, 300, "@y: the move of the coin's price that follows this minute.", { to: [1115, 414] });
+    if (c === 4) {
+      arrow([[498, 414], [498, 530], [1115, 530], [1115, 414]], { w: 3 });
+      box(742, 504, 70, 52, { c: GREY, d: '8 6' }); T(777, 541, '?', { s: 32, b: true, a: 'middle' });
+      note(630, 600, 300, 'The goal: predict @y from @x.', { to: [777, 560] });
+    }
+  } },
+
+  { title: 'The data', clicks: 5, draw(c) {
+    minutes(c);
+    if (c === 1) note(100, 252, 250, '@X: one row per minute.', { to: [420, 274] });
+    if (c === 2) note(720, 130, 280, '@y: the move that followed each minute.', { to: [662, 230] });
+    if (c === 3 || c === 4) note(60, 310, 300, '@X_{train}, @y_{train}: the first ' + num(80) + '% of the minutes, to train.', { to: [370, 352] });
+    if (c === 4) tinted(OLIVE, 60, 530, 300, '@X_{valid}, @y_{valid}: the last ' + num(20) + '%, to check.', { to: [370, 562] });
+    if (c === 5) {
+      later();
+      tinted(VIOLET, 700, 632, 380, '@X_{test}, @y_{test}: ' + num(N.test) + ' later minutes, for the competition.', { to: [930, 610] });
+      tinted(VIOLET, 1066, 520, 174, 'Kaggle put @y_{test} into an envelope and sealed it.', { to: [1160, 507] });
+    }
+  } },
+
+  { title: 'The task', clicks: 3, draw(c) {
+    note(330, 130, 620, 'Your mission: build a model that takes a vector @x and outputs a prediction of @y.', { s: 28, to: [660, 420] });
+    box(590, 420, 140, 102, { r: 6, w: 3 }); T(660, 462, 'your', { s: 30, b: true, a: 'middle' }); T(660, 500, 'model', { s: 30, b: true, a: 'middle' });
+    arrow([[520, 471], [586, 471]], { w: 3 }); arrow([[734, 471], [810, 471]], { w: 3 });
+    const ys = [355, 403, 451, 499, 547];
+    if (c === 1) {
+      stack(76, 451, N.public.concat(['\u2026']), 'data');
+      T(293, 432, '@x', { s: 44, a: 'middle' }); T(293, 528, 'one minute: ' + num(N.features) + ' numbers', { s: 22, a: 'middle' });
+      cell(816, 451, 110, 42, N.prediction, { role: 'yhat', s: 24 });
+      T(871, 432, '@yhat', { s: 40, a: 'middle' }); T(871, 528, 'the prediction of @y', { s: 22, a: 'middle' });
+    } else {
+      ys.forEach((y, k) => {
+        if (k < 4) stack(76, y, ['', '', '', '', '', '\u2026'], 'test'); else cell(76, y, 430, 42, '\u2026', { role: 'test', s: 24 });
+        cell(816, y, 110, 42, N.submission[k] == null ? '\u2026' : N.submission[k], { role: 'yhat', s: 22 });
+      });
+      T(291, 340, '@X_{test}', { s: 34, a: 'middle', c: VIOLET }); T(291, 618, num(N.test) + ' rows', { s: 22, a: 'middle' });
+      T(871, 340, '@yhat_{test}', { s: 34, a: 'middle' }); T(871, 618, num(N.test) + ' predictions', { s: 22, a: 'middle' });
+    }
+    if (c === 2) tinted(VIOLET, 60, 640, 560, 'Your model will be evaluated on @X_{test}: it must make a prediction for each of the ' + num(N.test) + ' rows.', { to: [200, 592] });
+    if (c === 3) {
+      arrow([[1004, 471], [934, 471]], { w: 3 }); arrow([[1004, 471], [1074, 471]], { w: 3 });
+      T(1004, 456, 'compared', { s: 22, a: 'middle' });
+      T(1154, 404, '@y_{test}', { s: 34, a: 'middle', c: VIOLET });
+      envelope(1154, 512, 132);
+      T(1154, 544, 'the actual moves,', { s: 20, a: 'middle' }); T(1154, 570, 'sealed at Kaggle', { s: 20, a: 'middle' });
+      tinted(VIOLET, 860, 634, 380, 'All those predictions will be compared with the actual @y_{test}.', { to: [1004, 471] });
+    }
+  } },
+]);
+
+}
+{
+const NET_BIG = { s: 24, X: [90, 270], H1: [420, 170], H2: [640, 90], yhat: [790, 26], y: [858, 26], l: [930, 26], L: [996, 66], wy: 424, wh: [270, 170, 90], bh: 14, ry: 468, rh: 110, ny: 610, second: 0, lamp: 13, aside: 0 };
+const NET_SMALL = { s: 20, X: [704, 150], H1: [876, 84], H2: [998, 44], yhat: [1072, 14], y: [1112, 14], L: [1178, 54], wy: 330, wh: [150, 84, 44], bh: 10, ry: 360, rh: 96, ny: 482, second: 24, lamp: 12, aside: 12 };
+const mid = c => c[0] + c[1] / 2;
+const layerColumn = (g, k) => [g.H1, g.H2, g.yhat][k];
+
+function allRows(g, c, role, o = {}) {
+  const [x, w] = c, a = Math.round(g.rh * .39);
+  [g.ry, g.ry + g.rh - a].forEach((y, i) => {
+    block(x, y, w, a, { role, rows: o.lamps ? 1 : Math.max(2, Math.round(a / 11)), cols: o.lamps ? 1 : Math.max(1, Math.round(w / 18)) });
+    if (o.lamps) lamps(x, y, w, a, g.lamp, o.lamps + i);
+  });
+  [.2, .5, .8].forEach(t => E('circle', { cx: mid(c), cy: g.ry + a + (g.rh - 2 * a) * t, r: 2.2, fill: INK }));
+}
+function lamps(x, y, w, h, d, seed) {
+  const n = Math.max(1, Math.floor(w / d)), m = Math.max(1, Math.floor(h / d)), dx = w / n, dy = h / m;
+  range(m).forEach(i => range(n).forEach(j => E('circle', { cx: x + (j + .5) * dx, cy: y + (i + .5) * dy, r: Math.min(dx, dy) * .32, fill: (i * 7 + j * 5 + i * j * 3 + seed * 4) % 9 < 4 ? '#4d545c' : WHITE, stroke: GREY, 'stroke-width': 1 })));
+}
+function weights(g, k, sizes) {
+  const [x, w] = layerColumn(g, k), h = g.wh[k], cols = Math.max(1, Math.round(w / 14));
+  block(x, g.wy - h, w, h, { role: 'theta', rows: Math.round(h / 14), cols });
+  block(x, g.wy + 6, w, g.bh, { role: 'theta', cols });
+  T(x + w / 2 + (sizes && k === 2 ? g.aside : 0), g.wy - h - 14, '@W_' + (k + 1) + (sizes ? ': ' + num(N.layers[k]) + ' x ' + num(N.layers[k + 1]) : ''), { s: g.s, a: 'middle' });
+  T(x + w + 10, g.wy + 6 + g.bh / 2 + 6, '@b_' + (k + 1), { s: g.s - 2 });
+}
+const under = (g, c, str, role, line = 0) => T(mid(c), g.ny + line * g.second, str, { s: g.s, a: 'middle', c: role && ROLES[role].t });
+const lossBox = g => ({ x: g.L[0], y: g.ry + (g.rh - g.L[1]) / 2, a: g.L[1] });
+function lossName(g, str) {
+  const { y, a } = lossBox(g);
+  T(Math.min(mid(g.L), 1238 - width(str, g.s) / 2), y + a + 24, str, { s: g.s, a: 'middle', c: ROLES.loss.t });
+}
+function lossCell(g) {
+  const { x, y, a } = lossBox(g);
+  box(x, y, a, a, { role: 'loss' });
+  T(x + a / 2, y + a * .7, '@L', { s: a * .55, a: 'middle' });
+}
+function net(g, o) {
+  range(o.W || 0).forEach(k => weights(g, k, o.sizes));
+  if (o.X) { allRows(g, g.X, o.X[1]); under(g, g.X, o.X[0], o.X[1]); }
+  if (o.H1 === 'sum') allRows(g, g.H1, 'calc');
+  if (o.H1 === 'lamps') { allRows(g, g.H1, 'calc', { lamps: 1 }); under(g, g.H1, '@H_1'); }
+  if (o.H2) { allRows(g, g.H2, 'calc', { lamps: 5 }); under(g, g.H2, '@H_2'); }
+  if (o.yhat) { allRows(g, g.yhat, 'yhat'); under(g, g.yhat, o.yhat, 'yhat', 1); }
+  if (o.y) { allRows(g, g.y, o.y[1]); under(g, g.y, o.y[0], o.y[1]); }
+  if (o.l) { allRows(g, g.l, 'loss'); under(g, g.l, o.l, 'loss'); }
+  if (o.L != null) { lossCell(g); if (o.L) lossName(g, o.L); }
+}
+const updated = g => range(3).forEach(k => { const [x, w] = layerColumn(g, k); [[g.wy - g.wh[k], g.wh[k]], [g.wy + 6, g.bh]].forEach(([y, h]) => box(x - 1, y - 1, w + 2, h + 2, { f: 'none', c: HOT, w: 3, r: 2 })); });
+function backWays(g, c) {
+  const b = lossBox(g), x = b.x + b.a / 2, top = [g.wy - g.wh[0] * .8, g.wy - g.wh[1] * .95, g.wy - g.wh[2] * .5];
+  range(3).forEach(k => arrow([[x, b.y - 2], [x, top[k]], [layerColumn(g, k)[0] + layerColumn(g, k)[1] + 3, top[k]]], { c, w: 3 }));
+}
+
+const TRAINED = { X: ['@X_{train}', 'data'], W: 3, sizes: true };
+const WHOLE = Object.assign({ H1: 'lamps', H2: true, yhat: '@yhat' }, TRAINED);
+const LOSSED = Object.assign({ y: ['@y_{train}', 'data'] }, WHOLE);
+function bigNet(o) {
+  const g = NET_BIG, [x, w] = g.X;
+  span(x, x + w, g.ry - 12, num(N.features), { above: true, s: 20 });
+  rise(g.ry, g.ry + g.rh, x - 10, '');
+  T(x - 20, g.ry + g.rh / 2, num(N.train), { s: 20, a: 'middle', turn: -90 });
+  net(g, o);
+}
+function layerFormulas(c) {
+  const XE = 936, s = 34, pre = 'ReLU(';
+  [['@H_1', pre, '@X_{train} @W_1 + @b_1', ')', 3], ['@H_2', pre, '@H_1 @W_2 + @b_2', ')', 4], ['@yhat', '', '@H_2 @W_3 + @b_3', '', 5]].forEach(([lhs, a, rhs, b, from], k) => {
+    const y = 164 + 62 * k;
+    if (k === 0 && c < 3) return F(XE + 17 + width(pre, s, { m: true }), y, rhs, { s });
+    if (c < from) return;
+    F(XE - 18, y, lhs, { s, a: 'end' }); F(XE, y, '=', { s, a: 'middle' }); F(XE + 17, y, a + rhs + b, { s });
+  });
+}
+function reluPlot() {
+  note(890, 340, 340, 'ReLU, a lamp of this morning: an entry above 0 stays, any other becomes 0.', { to: [1064, 598] });
+  const P = plot({ x: 924, y: 482, w: 280, h: 126, xr: [-2, 2], yr: [0, 2], xt: [-2, -1, 0, 1, 2], yt: [0, 1, 2], xl: 'entry', yl: 'ReLU' });
+  P.curve([[-2, 0], [0, 0], [2, 2]], { w: 4 });
+}
+function dataWay(c) {
+  const g = NET_BIG, y = g.ry + g.rh / 2, step = (a, b) => arrow([[a[0] + a[1] + 4, y], [b[0] - 4, y]], { c, w: 3 });
+  step(g.X, g.H1); step(g.H1, g.H2); step(g.H2, g.yhat); step(g.y, g.l); step(g.l, g.L);
+  arrow([[mid(g.yhat), g.ry], [mid(g.yhat), g.ry - 16], [mid(g.l), g.ry - 16], [mid(g.l), g.ry]], { c, w: 3 });
+}
+part('method', [
+  { title: 'A network with three layers', clicks: 4, draw(c) {
+    const g = NET_BIG; bigNet(Object.assign({}, TRAINED, { W: c - 1 }));
+    if (c === 1) { note(90, 632, 300, '@X_{train}: one row per training minute.', { to: [120, 580] }); box(420, 154, 396, 296, { f: 'none', c: GREY, d: '10 8' }); T(618, 334, '?', { s: 96, a: 'middle', c: GREY }); }
+    if (c === 2) note(130, 226, 265, 'Guessed at random at first, as at the museum.', { to: [416, 262] });
+    if (c === 3) note(870, 330, 340, 'A second layer reads what the first one writes.', { to: [734, 372] });
+    if (c === 4) note(870, 270, 350, 'The question mark becomes a neural network with three layers: ' + num(N.parameters) + ' numbers.', { to: [820, 372] });
+  } },
+  { title: 'The prediction', clicks: 5, draw(c) {
+    const g = NET_BIG;
+    bigNet(Object.assign({}, WHOLE, { H1: c < 3 ? 'sum' : 'lamps', H2: c >= 4, yhat: c >= 5 && '@yhat' }));
+    if (c === 1) {
+      const y = g.ry + 16, x = g.H1[0] + 66;
+      box(g.X[0], y, g.X[1], 9, { f: 'none', c: HOT, w: 3, r: 0 }); box(x, g.wy - g.wh[0], 9, g.wh[0], { f: 'none', c: HOT, w: 3, r: 0 }); box(x, y, 9, 9, { f: HOT, c: HOT, r: 0 });
+      note(640, 500, 340, 'A row times a column: an inner product, as yesterday.', { to: [x + 12, y + 5] });
+    }
+    layerFormulas(c);
+    if (c === 2) reluPlot();
+    if (c === 3) note(400, 634, 330, '@H_1: ' + num(N.layers[1]) + ' lamps for each minute.', { to: [505, 620] });
+    if (c === 4) note(600, 634, 300, '@H_2: ' + num(N.layers[2]) + ' lamps for each minute.', { to: [685, 620] });
+    if (c === 5) note(690, 634, 330, '@yhat: one number per minute, the prediction.', { to: [803, 620] });
+  } },
+  { title: 'The loss', clicks: 3, draw(c) {
+    const g = NET_BIG, L = lossBox(g);
+    bigNet(Object.assign({}, LOSSED, { l: c >= 2 && '@l', L: c >= 3 ? '' : null }));
+    if (c === 1) note(720, 640, 320, '@y_{train}: the moves that followed.', { to: [mid(g.y), 620] });
+    if (c >= 2) F(890, 236, '@l = (@y_{train} - @yhat)^2', { s: 36 });
+    if (c === 2) note(932, 270, 238, 'A loss for each minute.', { to: [mid(g.l), g.ry - 2] });
+    if (c >= 3) { F(890, 296, '@L = mean of @l', { s: 36 }); note(1000, 330, 230, 'The empirical risk of this morning. Training makes it small.', { to: [L.x + L.a / 2, L.y - 2] }); }
+  } },
+  { title: 'The gradients and the step', clicks: 3, draw(c) {
+    const g = NET_BIG;
+    bigNet(Object.assign({}, LOSSED, { l: '@l', L: '' })); dataWay(c === 1 ? HOT : GREY);
+    if (c === 1) note(860, 632, 330, 'The way of the data, from the minutes to @L.', { to: [960, 590] });
+    if (c >= 2) backWays(g, c === 2 ? HOT : GREY);
+    if (c === 2) note(1050, 200, 200, '@nabla, computed backwards: for each number of the network, how much changing it moves @L.', { to: [mid(g.L), 380] });
+    if (c === 3) { updated(g); F(60, 686, '@W_{new} = @W - @alpha @nabla', { s: 40 }); note(480, 632, 640, `Each number takes a small step against its gradient: the grasshopper, now with ${num(N.parameters)} directions.`, { to: [60 + width('@W_{new} = @W - @alpha @nabla', 40, { m: true }) + 8, 674] }); hopper(1185, 694, 54); }
+  } },
+]);
+
+}
+{
+const VIOLET = ROLES.test.t, OLIVE = ROLES.valid.t;
+const tint = c => G.lastChild.querySelectorAll('tspan').forEach(t => { if (t.getAttribute('font-family') === FONT.serif) t.setAttribute('fill', c); });
+const tinted = (c, x, y, w, str, o) => { note(x, y, w, str, o); tint(c); };
+const envelope = (x, y, w, open) => icon(open ? 'envelope_open' : 'envelope', x, y, w * (open ? 1.06 : .66));
+
+const NET_BIG = { s: 24, X: [90, 270], H1: [420, 170], H2: [640, 90], yhat: [790, 26], y: [858, 26], l: [930, 26], L: [996, 66], wy: 424, wh: [270, 170, 90], bh: 14, ry: 468, rh: 110, ny: 610, second: 0, lamp: 13, aside: 0 };
+const NET_SMALL = { s: 20, X: [704, 150], H1: [876, 84], H2: [998, 44], yhat: [1072, 14], y: [1112, 14], L: [1178, 54], wy: 330, wh: [150, 84, 44], bh: 10, ry: 360, rh: 96, ny: 482, second: 24, lamp: 12, aside: 12 };
+const mid = c => c[0] + c[1] / 2;
+const layerColumn = (g, k) => [g.H1, g.H2, g.yhat][k];
+
+function allRows(g, c, role, o = {}) {
+  const [x, w] = c, a = Math.round(g.rh * .39);
+  [g.ry, g.ry + g.rh - a].forEach((y, i) => {
+    block(x, y, w, a, { role, rows: o.lamps ? 1 : Math.max(2, Math.round(a / 11)), cols: o.lamps ? 1 : Math.max(1, Math.round(w / 18)) });
+    if (o.lamps) lamps(x, y, w, a, g.lamp, o.lamps + i);
+  });
+  [.2, .5, .8].forEach(t => E('circle', { cx: mid(c), cy: g.ry + a + (g.rh - 2 * a) * t, r: 2.2, fill: INK }));
+}
+function lamps(x, y, w, h, d, seed) {
+  const n = Math.max(1, Math.floor(w / d)), m = Math.max(1, Math.floor(h / d)), dx = w / n, dy = h / m;
+  range(m).forEach(i => range(n).forEach(j => E('circle', { cx: x + (j + .5) * dx, cy: y + (i + .5) * dy, r: Math.min(dx, dy) * .32, fill: (i * 7 + j * 5 + i * j * 3 + seed * 4) % 9 < 4 ? '#4d545c' : WHITE, stroke: GREY, 'stroke-width': 1 })));
+}
+function weights(g, k, sizes) {
+  const [x, w] = layerColumn(g, k), h = g.wh[k], cols = Math.max(1, Math.round(w / 14));
+  block(x, g.wy - h, w, h, { role: 'theta', rows: Math.round(h / 14), cols });
+  block(x, g.wy + 6, w, g.bh, { role: 'theta', cols });
+  T(x + w / 2 + (sizes && k === 2 ? g.aside : 0), g.wy - h - 14, '@W_' + (k + 1) + (sizes ? ': ' + num(N.layers[k]) + ' x ' + num(N.layers[k + 1]) : ''), { s: g.s, a: 'middle' });
+  T(x + w + 10, g.wy + 6 + g.bh / 2 + 6, '@b_' + (k + 1), { s: g.s - 2 });
+}
+const under = (g, c, str, role, line = 0) => T(mid(c), g.ny + line * g.second, str, { s: g.s, a: 'middle', c: role && ROLES[role].t });
+const lossBox = g => ({ x: g.L[0], y: g.ry + (g.rh - g.L[1]) / 2, a: g.L[1] });
+function lossName(g, str) {
+  const { y, a } = lossBox(g);
+  T(Math.min(mid(g.L), 1238 - width(str, g.s) / 2), y + a + 24, str, { s: g.s, a: 'middle', c: ROLES.loss.t });
+}
+function lossCell(g) {
+  const { x, y, a } = lossBox(g);
+  box(x, y, a, a, { role: 'loss' });
+  T(x + a / 2, y + a * .7, '@L', { s: a * .55, a: 'middle' });
+}
+function net(g, o) {
+  range(o.W || 0).forEach(k => weights(g, k, o.sizes));
+  if (o.X) { allRows(g, g.X, o.X[1]); under(g, g.X, o.X[0], o.X[1]); }
+  if (o.H1 === 'sum') allRows(g, g.H1, 'calc');
+  if (o.H1 === 'lamps') { allRows(g, g.H1, 'calc', { lamps: 1 }); under(g, g.H1, '@H_1'); }
+  if (o.H2) { allRows(g, g.H2, 'calc', { lamps: 5 }); under(g, g.H2, '@H_2'); }
+  if (o.yhat) { allRows(g, g.yhat, 'yhat'); under(g, g.yhat, o.yhat, 'yhat', 1); }
+  if (o.y) { allRows(g, g.y, o.y[1]); under(g, g.y, o.y[0], o.y[1]); }
+  if (o.l) { allRows(g, g.l, 'loss'); under(g, g.l, o.l, 'loss'); }
+  if (o.L != null) { lossCell(g); if (o.L) lossName(g, o.L); }
+}
+const updated = g => range(3).forEach(k => { const [x, w] = layerColumn(g, k); [[g.wy - g.wh[k], g.wh[k]], [g.wy + 6, g.bh]].forEach(([y, h]) => box(x - 1, y - 1, w + 2, h + 2, { f: 'none', c: HOT, w: 3, r: 2 })); });
+function backWays(g, c) {
+  const b = lossBox(g), x = b.x + b.a / 2, top = [g.wy - g.wh[0] * .8, g.wy - g.wh[1] * .95, g.wy - g.wh[2] * .5];
+  range(3).forEach(k => arrow([[x, b.y - 2], [x, top[k]], [layerColumn(g, k)[0] + layerColumn(g, k)[1] + 3, top[k]]], { c, w: 3 }));
+}
+
+const DATA_CODE = `from drw_prepare import load_data
+
+X_train, y_train, X_valid, y_valid = load_data()`;
+const MODEL_CODE = `import torch
+from torch import nn
+from drw_prepare import DEVICE
+
+model = nn.Sequential(
+    nn.Linear(785, 256), nn.ReLU(),
+    nn.Linear(256, 64), nn.ReLU(),
+    nn.Linear(64, 1)
+)
+model = model.to(DEVICE)
+optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+loss_function = nn.MSELoss()  # mean squared error`;
+const TRAIN_CODE = `from drw_prepare import shuffle
+
+for epoch in range(4):
+    X_train, y_train = shuffle(X_train, y_train)
+    for s in range(0, len(X_train), 4096):
+        X_batch = X_train[s:s + 4096]
+        y_batch = y_train[s:s + 4096]
+        output = model(X_batch)
+        y_hat = output.flatten()
+        loss = loss_function(y_hat, y_batch)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()`;
+const CLASS_CODE = `class NeuralNetwork(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.layer1 = nn.Linear(785, 256)
+        self.layer2 = nn.Linear(256, 64)
+        self.layer3 = nn.Linear(64, 1)
+
+    def forward(self, X):
+        H1 = torch.relu(self.layer1(X))
+        H2 = torch.relu(self.layer2(H1))
+        return self.layer3(H2)
+
+model = NeuralNetwork().to(DEVICE)`;
+const WHOLE_SET = { X: ['`X_train`', 'data'], y: ['`y_train`', 'data'] };
+let CODE = null, SHOWN = 0;
+const listing = (src, lit, upto) => { SHOWN = upto || src.split('\n').length; CODE = code(40, 112, 650, src, { lit, upto }); return CODE; };
+const tell = (line, str, o = {}) => note(40, CODE.bottom + 26, o.w || 650, str, { s: 22, to: [Math.min(683, Math.max(...range(SHOWN - line + 1).map(k => CODE.end(line + k))) + 14), CODE.cy(line)] });
+const sizeText = (x, y, str, a) => T(x, y, str, { s: 20, a });
+function modelFrame(name) {
+  const w = width(name, 20) + 18;
+  path([[830, 134], [1143, 134], [1143, 355], [830, 355]], { c: GREY, z: true });
+  box(1128 - w, 122, w, 24, { f: WHITE, c: 'none', w: 0 });
+  T(1119, 141, name, { s: 20, a: 'end' });
+}
+function minuteRows(g, order, hot) {
+  const a = Math.round(g.rh * .39), c = hot ? HOT : null;
+  [g.ry, g.ry + a / 2, g.ry + g.rh - a, g.ry + g.rh - a / 2].forEach((y, i) => {
+    cell(g.X[0], y, g.X[1], a / 2, 'minute ' + order[i], { role: 'data', s: 17, c });
+    T(g.y[0] + g.y[1] + 7, y + a / 4 + 6, '@y_' + order[i], { s: 20, c });
+  });
+}
+function epochBoxes(now) {
+  T(40, 636, `epoch ${now} of ${num(N.epochs)}`, { s: 24 });
+  range(N.epochs).forEach(k => box(40 + k * 72, 652, 60, 34, { f: k < now ? LIT : WHITE, r: 4 }));
+}
+part('code', [
+  { title: 'The data', clicks: 2, draw(c) {
+    const g = NET_SMALL, y = 544, h = g.rh * N.valid / N.train;
+    listing(DATA_CODE, [3, 3]); net(g, WHOLE_SET);
+    block(g.X[0], y, g.X[1], h, { role: 'valid', rows: 2, cols: 8 }); block(g.y[0], y, g.y[1], h, { role: 'valid', rows: 2 });
+    T(mid(g.X), y + h + 26, '`X_valid`', { s: g.s, a: 'middle', c: ROLES.valid.t }); T(mid(g.y), y + h + 26, '`y_valid`', { s: g.s, a: 'middle', c: ROLES.valid.t });
+    if (c === 1) tell(3, '`load_data()`, written for you in `drw_prepare.py`, fetches the data of the competition.');
+    if (c === 2) {
+      tell(3, 'Four **tensors**: the vectors and matrices of PyTorch.');
+      sizeText(g.X[0] + g.X[1] + 14, g.ry + g.rh / 2 + 7, `${num(N.train)} x ${num(N.features)}`); sizeText(g.y[0] + g.y[1] + 10, g.ry + g.rh / 2 + 7, num(N.train));
+      sizeText(g.X[0] + g.X[1] + 14, y + h / 2 + 7, `${num(N.valid)} x ${num(N.features)}`); sizeText(g.y[0] + g.y[1] + 10, y + h / 2 + 7, num(N.valid));
+    }
+  } },
+  { title: 'The network', clicks: 4, draw(c) {
+    listing(MODEL_CODE, [[6, 6], [7, 7], [8, 8], [10, 10]][c - 1], 10); net(NET_SMALL, { X: WHOLE_SET.X, W: Math.min(c, 3), sizes: true });
+    tell([6, 7, 8, 10][c - 1], ['`nn.Linear(785, 256)`: @W_1 and @b_1. `nn.ReLU()`: the lamps.', 'The second layer: @W_2 and @b_2, then its lamps.', 'The last layer: one number per minute, no lamps.', '`model.to(DEVICE)` moves the network to the GPU, the graphics card. Its numbers are still guessed at random.'][c - 1]);
+    if (c === 4) modelFrame('`model` on the GPU');
+  } },
+  { title: 'The same network as a class', clicks: 4, draw(c) {
+    listing(CLASS_CODE, [[1, 3], [4, 6], [8, 11], [13, 13]][c - 1]);
+    net(NET_SMALL, Object.assign({ X: WHOLE_SET.X, W: 3 }, c > 2 ? { H1: 'lamps', H2: true, yhat: '`y_hat`' } : {}));
+    tell([3, 6, 11, 13][c - 1], ['A class, as yesterday. `nn.Module`: the class of all networks in PyTorch. Line 3 lets it prepare its part.', 'Every layer is an attribute.', '`forward`: the way of the data through the network. `model(X)` calls it.', 'The same network as before, written in the way you will meet most often.'][c - 1]);
+  } },
+  { title: 'Optimizer and loss', clicks: 3, draw(c) {
+    const g = NET_SMALL; listing(MODEL_CODE, c < 3 ? [11, 11] : [12, 12]); net(g, { W: 3 }); modelFrame('`model.parameters()`');
+    T(1152, 196, num(N.parameters), { s: 22 }); T(1152, 224, 'numbers', { s: 22 });
+    tell(c < 3 ? 11 : 12, ['`torch.optim.Adam`: the optimizer. It will move all numbers in `model.parameters()`.', '`lr`, the learning rate: the step size @alpha of this morning.', '`nn.MSELoss()`: the mean squared error, the empirical risk of this morning.'][c - 1]);
+    if (c >= 2) T(1150, 290, `\`lr = ${N.lr}\``, { s: 20 });
+    if (c >= 3) { lossCell(g); lossName(g, '`loss_function`'); }
+  } },
+  { title: 'Epochs', clicks: 2, draw(c) {
+    const g = NET_SMALL; listing(TRAIN_CODE, c === 1 ? [3, 3] : [4, 4], 4); net(g, Object.assign({ W: 3 }, WHOLE_SET)); minuteRows(g, c === 1 ? [1, 2, 3, 4] : [3, 1, 4, 2], c === 2); epochBoxes(1);
+    tell(c + 2, ['Four **epochs**. An epoch: one pass over all training minutes.', '`shuffle`, written for you: the rows in a new random order, every row with its @y.'][c - 1]);
+  } },
+  { title: 'Mini-batches', clicks: 3, draw(c) {
+    const g = NET_SMALL, h = 11, y = g.ry + (c - 1) * h, low = 540;
+    listing(TRAIN_CODE, [5, 7], 7); net(g, Object.assign({ W: 3 }, WHOLE_SET));
+    range(c).forEach(k => [g.X, g.y].forEach(([x, w]) => box(x - 2, g.ry + k * h, w + 4, h, { f: 'none', c: k === c - 1 ? HOT : PALE, w: 3, r: 0 })));
+    T(g.X[0] + g.X[1] + 12, y + h / 2 + 7, `s = ${num((c - 1) * N.batch)}`, { s: 22, c: HOT });
+    [['`X_batch`', g.X, 8, `${num(N.batch)} x ${num(N.features)}`], ['`y_batch`', g.y, 1, num(N.batch)]].forEach(([name, [x, w], cols, size]) => {
+      block(x, low, w, 36, { role: 'data', rows: 3, cols }); box(x - 2, low - 2, w + 4, 40, { f: 'none', c: HOT, w: 3, r: 0 }); T(x + w / 2, low + 64, name, { s: g.s, a: 'middle', c: ROLES.data.t }); sizeText(x + w + 14, low + 25, size);
+    });
+    fly(g.X[0] + 18, y + h, g.X[0] + 18, low - 6);
+    tell([5, 5, 6][c - 1], [`A step reads only ${num(N.batch)} rows, a **mini-batch**: ${num(N.batches)} steps in one pass over the data, instead of one.`, `\`s\`, the first row of the mini-batch: 0, ${num(N.batch)}, ${num(2 * N.batch)} and so on.`, `\`X_train[s:s + ${N.batch}]\`: the ${num(N.batch)} rows from row \`s\` on.`][c - 1]);
+  } },
+  { title: 'Prediction and loss', clicks: 5, draw(c) {
+    listing(TRAIN_CODE, [[8, 8], [9, 9], [10, 10], [10, 10], [10, 10]][c - 1], 10);
+    T(745, 178, '`output`', { s: 22, a: 'middle', c: ROLES.yhat.t }); col(712, 188, N.batch_yhat.concat('...'), { role: 'yhat', cw: 66, ch: 54, s: 26 }); T(745, 540, `${num(N.batch)} x 1`, { s: 20, a: 'middle' }); T(745, 570, 'example', { s: 20, a: 'middle', c: GREY });
+    const list = (y, name, values, role) => { T(830, y - 12, name, { s: 24, c: ROLES[role].t }); row(830, y, values.concat('...'), { role, cw: 66, ch: 56, s: 26 }); };
+    if (c >= 2) list(200, '`y_hat`', N.batch_yhat, 'yhat');
+    if (c === 2) fly(782, 228, 826, 228);
+    if (c >= 3) list(310, '`y_batch`', N.batch_y, 'data');
+    if (c >= 4) list(420, '(`y_batch` \u2212 `y_hat`)^2', N.batch_squares, 'loss');
+    if (c >= 5) { fly(1027, 480, 1027, 532); box(987, 540, 80, 80, { role: 'loss' }); T(1027, 596, '@L', { s: 46, a: 'middle' }); T(1084, 588, '`loss`', { s: 24, c: ROLES.loss.t }); }
+    tell([8, 9, 10, 10, 10][c - 1], ['`model(X_batch)`: a prediction for each of the ' + num(N.batch) + ' rows, as a matrix with one column.', '`flatten()` makes a vector of it, `y_hat`.', '`y_batch`: the moves that followed.', 'The loss of each minute.', '`loss`: their mean, the empirical risk on this mini-batch.'][c - 1]);
+  } },
+]);
+
+const VALID_CODE = `output = model(X_valid)
+y_hat_valid = output.flatten()
+loss_valid = loss_function(y_hat_valid, y_valid)`;
+const TEST_CODE = `from drw_prepare import load_test_data
+from drw_finish import submit_to_kaggle
+
+X_test = load_test_data()
+output = model(X_test)
+y_hat_test = output.flatten()
+submit_to_kaggle(y_hat_test, "MLP, MSE, 4 epochs")`;
+const BATCH_PASS = { X: ['`X_batch`', 'data'], W: 3, H1: 'lamps', H2: true, yhat: '`y_hat`', y: ['`y_batch`', 'data'], L: '`loss`' };
+const GRAD_LOW = 684;
+function gradientBlock(x, y, w, h, kind, seed) {
+  box(x, y, w, h, { c: GREY, w: 1.8, r: 2 });
+  if (kind !== 'values') return;
+  const n = Math.max(1, Math.round(w / 13)), m = Math.max(1, Math.round(h / 13));
+  range(m).forEach(i => range(n).forEach(j => box(x + j * w / n, y + i * h / m, w / n, h / m, { f: ['#eef1f3', '#cfd5db', '#aab3bc', '#848e98'][(i * 5 + j * 3 + i * j + seed) % 4], c: WHITE, w: 1, r: 0 })));
+  box(x, y, w, h, { f: 'none', c: GREY, w: 1.8, r: 2 });
+}
+function gradients(kind) {
+  const g = NET_SMALL;
+  range(3).forEach(k => {
+    const [x, w] = layerColumn(g, k), h = g.wh[k], y = GRAD_LOW - h;
+    gradientBlock(x, y, w, h, kind, k);
+    gradientBlock(x, GRAD_LOW + 6, w, g.bh, kind, k + 2);
+    if (kind === 'zero') {
+      const m = Math.max(1, Math.floor(h / 34)), n = Math.max(1, Math.floor(w / 28));
+      range(m).forEach(i => range(n).forEach(j => T(x + (j + .5) * w / n, y + (i + .5) * h / m + 6, '0', { s: 20, a: 'middle' })));
+    }
+    T(x + w / 2, y - 10, '@nabla@W_' + (k + 1), { s: g.s, a: 'middle' });
+  });
+}
+function oneNumber() {
+  const g = NET_SMALL, x = g.H1[0];
+  [[g.wy - g.wh[0], 'one number'], [GRAD_LOW - g.wh[0], 'its gradient']].forEach(([top, str]) => {
+    const y = top + 42;
+    box(x + 26, y, 14, 14, { f: HOT, c: HOT, r: 0 });
+    line(x - 8, y + 7, x + 26, y + 7, { c: HOT, w: 2.5 });
+    T(x - 14, y + 14, str, { s: 22, a: 'end' });
+  });
+}
+function hopSketch() {
+  const x = u => 80 + 300 * u, y = u => 654 - 122 * ((u - .65) / .65) ** 2, u = .12, v = u + .36;
+  line(68, 510, 68, 670); line(68, 670, 390, 670);
+  T(76, 524, '`loss`', { s: 20, c: ROLES.loss.t });
+  T(230, 696, 'one number of the network', { s: 20, a: 'middle' });
+  path(range(61).map(i => [x(i / 60), y(i / 60)]), { w: 3.5 });
+  hop(x(u), y(u), x(v), y(v), { across: '@eps', change: 'change of `loss`', s: 22, slant: false });
+  hopper(x(u), y(u) - 1, 40, { turn: 40 });
+  F(424, 544, '@nabla = change / @eps', { s: 32 });
+  note(424, 570, 262, 'For each number: how much changing it moves `loss`, as the look ahead of the grasshopper.');
+}
+part('code', [
+  { title: 'Gradients to 0', clicks: 2, draw(c) {
+    listing(TRAIN_CODE, [11, 11], 11); net(NET_SMALL, BATCH_PASS); gradients(c === 1 ? 'empty' : 'zero');
+    tell(11, ['A place for the gradients: one for each number of the network.', '`optimizer.zero_grad()` sets them to 0. `backward` adds to them, so each mini-batch starts from 0.'][c - 1]);
+  } },
+  { title: 'The gradients', clicks: 3, draw(c) {
+    listing(TRAIN_CODE, [12, 12], 12); net(NET_SMALL, BATCH_PASS); gradients('values'); backWays(NET_SMALL, c === 1 ? HOT : GREY);
+    if (c < 3) tell(12, ['`loss.backward()` computes all gradients in one go, from `loss` back through the layers.', 'Every number of the network gets its gradient.'][c - 1], { w: c < 2 ? 650 : 420 });
+    if (c >= 2) oneNumber(); if (c >= 3) hopSketch();
+  } },
+  { title: 'The step', clicks: 2, draw(c) {
+    listing(TRAIN_CODE, [13, 13]); net(NET_SMALL, BATCH_PASS); gradients('values'); updated(NET_SMALL); F(60, 676, '@W_{new} = @W - @alpha @nabla', { s: 40 }); F(480, 676, `@alpha = ${num(N.lr, 3)}`, { s: 34 });
+    tell(13, ['`optimizer.step()`: each number takes a step against its gradient.', 'Adam, our optimizer, is a more advanced version of gradient descent. Its formula is more complex and follows the same principle.'][c - 1]);
+  } },
+  { title: 'The run', clicks: 2, draw(c) {
+    listing(TRAIN_CODE, [3, 13]); net(NET_SMALL, Object.assign({ W: 3 }, WHOLE_SET)); T(120, 524, `${num(N.batches)} mini-batches`, { s: 20 });
+    range(c === 1 ? 1 : N.epochs).forEach(e => { const y = 552 + e * 36; T(40, y + 7, `epoch ${e + 1}`, { s: 20 }); range(N.batches).forEach(i => box(120 + i * 5.5, y - 11, 4, 22, { f: c === 2 && e === 0 ? GREY : HOT, c: 'none', w: 0, r: 0 })); });
+    if (c === 1) note(730, 590, 480, `${num(N.batches)} mini-batches, ${num(N.batches)} steps: one epoch.`, { s: 22, to: [692, 552] });
+    if (c === 2) note(730, 590, 480, `A new shuffle, then the next epoch: ${num(N.batches * N.epochs)} steps in all.`, { s: 22, to: [692, 624] });
+  } },
+  { title: 'Validation', clicks: 3, draw(c) {
+    const g = NET_SMALL; listing(VALID_CODE, [[1, 1], [1, 2], [3, 3]][c - 1]);
+    net(g, { X: ['`X_valid`', 'valid'], W: 3, H1: c >= 2 && 'lamps', H2: c >= 2, yhat: c >= 2 && '`y_hat_valid`', y: c >= 3 && ['`y_valid`', 'valid'], L: c >= 3 ? '`loss_valid`' : null });
+    sizeText(mid(g.X), g.ny + g.second, `${num(N.valid)} x ${num(N.features)}`, 'middle');
+    tell(c, ['`X_valid`: minutes that the network has not seen in training.', 'Its predictions for them. No step follows: here it does not learn.', '`loss_valid`: the mean squared error on unseen minutes. Can we trust this number? That is Day 3.'][c - 1]);
+  } },
+  { title: 'The submission', clicks: 4, draw(c) {
+    const g = NET_SMALL; listing(TEST_CODE, [[4, 4], [5, 6], [7, 7], [7, 7]][c - 1]);
+    net(g, { X: ['`X_test`', 'test'], W: 3, H1: c >= 2 && 'lamps', H2: c >= 2, yhat: c >= 2 && '`y_hat_test`' });
+    sizeText(mid(g.X), g.ny + g.second, `${num(N.test)} x ${num(N.features)}`, 'middle'); icon('envelope', mid(g.y), g.ry + g.rh * .72, 34); under(g, g.y, '`y_test`', 'test');
+    if (c < 3) { tell(c === 1 ? 4 : 6, c === 1 ? '`load_test_data()`: the ' + num(N.test) + ' test minutes.' : 'A prediction for every test minute.'); return; }
+    T(70, 414, '`submission.csv`', { s: 22 }); table(70, 426, ['ID', 'prediction'], N.submission.map((v, i) => [i + 1, v]).concat([['...', '...']]), { cw: [80, 160], ch: 36 }); T(70, 672, 'example', { s: 20, c: GREY });
+    if (c === 3) note(360, 440, 320, '`submit_to_kaggle` writes the predictions into a spreadsheet and sends it to Kaggle, the website of the competition.', { s: 22, to: [314, 552] });
+    if (c === 4) { fly(322, 552, 512, 552); box(520, 522, 150, 60, { r: 6 }); T(595, 560, 'Kaggle', { s: 26, a: 'middle' }); tinted(VIOLET, 900, 580, 330, 'Kaggle keeps the true moves, @y_{test}, in a sealed envelope and compares.', { s: 22, to: [mid(g.y), 520] }); }
+  } },
+]);
+
+}
+{
+const VIOLET = ROLES.test.t, OLIVE = ROLES.valid.t;
+const tint = c => G.lastChild.querySelectorAll('tspan').forEach(t => { if (t.getAttribute('font-family') === FONT.serif) t.setAttribute('fill', c); });
+const tinted = (c, x, y, w, str, o) => { note(x, y, w, str, o); tint(c); };
+const envelope = (x, y, w, open) => icon(open ? 'envelope_open' : 'envelope', x, y, w * (open ? 1.06 : .66));
+
+const CW = 115, CX = k => 210 + 125 * k, MID = k => CX(k) + CW / 2;
+const ZERO = 325, UNIT = 20, SCORE = { x: 1060, y: 560, w: 140, h: 66 };
+const signed = v => (v > 0 ? '+' : '') + num(v);
+const MINT = ROLES.yhat.t;
+
+function vector(y, name, values, role) {
+  T(196, y + 30, name, { s: 32, a: 'end', c: ROLES[role].t });
+  values.forEach((v, k) => cell(CX(k), y, k === 4 && values.length === 5 ? CW + 125 : CW, 42, v, { role, s: 24 }));
+}
+const predictions = v => vector(118, '@yhat_{test}', v, 'yhat');
+const moves = v => vector(166, '@y_{test}', v, 'test');
+
+function bar(k, right, v, o) {
+  const h = Math.abs(v) * UNIT;
+  box(MID(k) + (right ? 3 : -39), v > 0 ? ZERO - h : ZERO, 36, h, Object.assign({ r: 0, w: 1.8 }, o));
+}
+
+function bars(ours, products) {
+  N.pearson.moves.forEach((v, k) => bar(k, true, v, { role: 'test' }));
+  if (ours) ours.forEach((v, k) => bar(k, false, v, { role: 'yhat' }));
+  line(CX(0), ZERO, CX(5) + CW, ZERO, { w: 2.5 });
+  T(196, ZERO + 8, 'average', { s: 24, a: 'end' });
+  if (!products) return;
+  T(196, 494, 'product', { s: 24, a: 'end' });
+  products.forEach((v, k) => T(MID(k), 494, signed(v), { s: 30, b: true, a: 'middle' }));
+}
+
+function score(v, name = 'score') {
+  T(SCORE.x + SCORE.w / 2, SCORE.y - 12, name, { s: 22, a: 'middle' });
+  cell(SCORE.x, SCORE.y, SCORE.w, SCORE.h, v, { s: 32, dp: 5 });
+}
+
+function teams(x, y, p) {
+  range(N.teams).forEach(i => box(x + (i % 50) * p, y + Math.floor(i / 50) * p, p - 3, p - 3, { f: PALE, c: PALE, w: 0, r: 1 }));
+  return r => [x + ((r - 1) % 50) * p + (p - 3) / 2, y + Math.floor((r - 1) / 50) * p + (p - 3) / 2];
+}
+const spot = ([x, y], f) => box(x - 8, y - 8, 16, 16, { f, c: INK, w: 2, r: 2 });
+
+function scale(v, words) {
+  const X = q => 600 + 300 * q, y = 640;
+  line(X(-1), y, X(1), y);
+  [-1, 0, 1].forEach(q => { line(X(q), y - 8, X(q), y + 8); T(X(q), y + 32, num(q), { s: 24, a: 'middle' }); });
+  words.forEach(([q, w]) => T(X(q), y + 60, w, { s: 20, a: 'middle' }));
+  path([[X(v) - 11, y - 24], [X(v) + 11, y - 24], [X(v), y - 5]], { z: true, f: HOT, c: HOT, w: 1 });
+}
+
+function strips(split) {
+  const all = CX(5) + CW - CX(0), pub = (all - 20) * .49;
+  [['@yhat_{test}', 'yhat', 118], ['@y_{test}', 'test', 166]].forEach(([name, role, y]) => {
+    T(196, y + 30, name, { s: 32, a: 'end', c: ROLES[role].t });
+    (split ? [[CX(0), pub], [CX(0) + pub + 20, all - 20 - pub]] : [[CX(0), all]]).forEach(([x, w]) => block(x, y, w, 42, { role, cols: Math.round(w / 5) }));
+  });
+  return { left: CX(0) + pub / 2, right: CX(0) + pub + 20 + (all - 20 - pub) / 2 };
+}
+
+part('kaggle', [
+  { title: 'The score', clicks: 3, draw(c) {
+    const p = N.pearson; predictions(c === 1 ? p.yhat : p.ours.steps); moves(c === 1 ? p.y : p.moves); score(c < 3 ? '?' : p.ours.score);
+    if (c > 1) bars(p.ours.steps, p.ours.products);
+    if (c === 1) note(420, 260, 480, 'Six test minutes, an example. How well do the two move together?', { s: 24, to: [MID(2), 212] });
+    if (c === 2) note(230, 560, 560, 'How far each number lies from its average, in steps of 0.1. Below: the products.', { s: 24, to: [MID(2), 504] });
+    if (c === 3) note(560, 580, 440, 'The correlation of yesterday. 1 is the best.', { s: 24, to: [1054, 594] });
+  } },
+
+  { title: 'Reading a score', clicks: 4, draw(c) {
+    const p = N.pearson, now = [p.best, p.none, p.opposite][c - 1], words = [[1, 'together'], [0, 'no link'], [-1, 'opposite']].slice(0, c);
+    if (c < 4) { predictions(now.steps); moves(p.moves); bars(now.steps, now.products); score(now.score); scale(now.score, words);
+      note(975, 390, 265, ['Predictions that follow the moves exactly score 1, at any size.', 'No link to the moves: the products cancel out, the score is 0.', 'Predictions exactly against the moves score \u22121.'][c - 1], { to: [1086, 556] }); return; }
+    const best = N.board[0][1]; strips(); score(best, 'best team'); scale(best, words.slice(0, 3));
+    note(470, 500, 420, 'All ' + num(N.test) + ' test minutes. Market moves are mostly noise, so even the best score stays near 0.', { to: [600 + 300 * best, 614] });
+  } },
+
+  { title: 'Public and private', clicks: 4, draw(c) {
+    const at = strips(true);
+    T(at.left, 282, 'public', { s: 26, a: 'middle' }); cell(at.left - 80, 296, 160, 66, c < 3 ? '?' : N.score_public, { s: 32, dp: 5 });
+    if (c > 1) { T(at.right, 282, 'private', { s: 26, a: 'middle' }); cell(at.right - 80, 296, 160, 66, c < 3 ? '?' : N.score_private, { s: 32, dp: 5 }); }
+    if (c === 1) note(at.left - 180, 420, 360, 'While the competition ran, its leaderboard showed a public score, on 49% of the test minutes.', { to: [at.left, 368] });
+    if (c === 2) note(at.right - 180, 420, 360, 'The private score, on the other 51%, stayed hidden until the end and made the final ranking.', { to: [at.right, 368] });
+    if (c === 3) note(at.left - 180, 420, 360, 'One run of our notebook, two scores: they come from different minutes.', { to: [at.left, 368] });
+    if (c === 4) {
+      const p = teams(at.right - 273, 410, 11), ours = p(N.rank); T(at.right, 678, num(N.teams) + ' teams', { s: 22, a: 'middle' }); spot(ours, HOT); fly(at.right, 366, ours[0] + 8, ours[1] - 6);
+      note(190, 480, 270, 'This private score would rank ' + num(N.rank) + ' of ' + num(N.teams) + '. The competition has ended; late submissions get a score, no rank.', { to: [ours[0] - 10, ours[1]] });
+    }
+  } },
+
+  { title: 'Your turn', clicks: 2, draw(c) {
+    note(260, 110, 760, 'Open the notebook, save a copy, follow its setup, Run all: a first score.', { s: 26 });
+    const p = teams(292, 260, 14); T(640, 600, num(N.teams) + ' teams', { s: 22, a: 'middle' });
+    const places = { 1: [250, 0, 'end'], 10: [p(10)[0], -36, 'middle'], 100: [1024, 0, 'start'], 411: [250, 0, 'end'], 500: [1024, 0, 'start'] };
+    N.board.forEach(([rank, v]) => {
+      const [x, y] = p(rank), [tx, up, a] = places[rank], ours = rank === N.rank;
+      if (up) line(x, y + up + 14, x, y - 9); else line(a === 'end' ? tx + 8 : tx - 8, y, a === 'end' ? x - 9 : x + 9, y);
+      spot([x, y], ours ? HOT : INK); T(tx, y + up + 8, (ours ? 'our run: ' : '') + (rank === 1 ? '1st' : rank + 'th') + ' **' + num(v, 5) + '**', { s: ours ? 20 : 24, a });
+    });
+    if (c === 2) note(300, 630, 680, 'At 16:00 Claude Code helps you to improve it.', { s: 24, to: [p(N.rank)[0], p(N.rank)[1] + 12] });
+  } },
+]);
+
+}
+</script>
+</body>
+</html>

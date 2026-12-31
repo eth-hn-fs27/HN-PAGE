@@ -18,6 +18,11 @@ d1-lecture-material  2-python-constructs/two-puzzles/index.html       HN-PAGE  p
 d1-lecture-material  3-classes/achilles-and-tortoise/index.html       HN-PAGE  public/viz/d1/achilles-and-tortoise/index.html
 d1-lecture-material  4-linear-algebra/products/index.html             HN-PAGE  public/viz/d1/products/index.html
 d1-lecture-material  5-statistics/way-to-work/index.html              HN-PAGE  public/viz/d1/way-to-work/index.html
+d2-lecture-material  1-neural-networks/carriers-fee/index.html  HN-PAGE  public/viz/d2/carriers-fee/index.html
+d2-lecture-material  2-empirical-risk-and-gradient-descent/boxes-for-tomorrow/index.html  HN-PAGE  public/viz/d2/boxes-for-tomorrow/index.html
+d2-lecture-material  3-gradient-descent-part-2/map-of-guesses/index.html  HN-PAGE  public/viz/d2/map-of-guesses/index.html
+d2-lecture-material  4-pytorch/one-minute-ahead/index.html  HN-PAGE  public/viz/d2/one-minute-ahead/index.html
+d2-lecture-material  5-coding-agents/agent-at-work/index.html  HN-PAGE  public/viz/d2/agent-at-work/index.html
 '
 
 cd "$(dirname "$0")/../.."

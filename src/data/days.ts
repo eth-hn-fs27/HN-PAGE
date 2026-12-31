@@ -194,24 +194,126 @@ export const days: CourseDay[] = [
     theme: 'Neural networks, empirical risk minimization, gradient descent, PyTorch, coding agents',
     dateISO: '2027-03-02',
     agenda: [
-      { time: '09:00', title: 'Neural networks', type: 'lecture' },
+      {
+        time: '09:00',
+        title: 'Neural networks',
+        type: 'lecture',
+        links: [
+          {
+            label: 'The carrier’s fee',
+            url: viz(2, 'carriers-fee'),
+            description:
+              'What does it cost to send a purchase home? The rule of a carrier becomes a neural network, a new rule one with one layer more.',
+          },
+          {
+            label: 'Live coding: the carrier’s network',
+            url: viz(2, 'carriers-fee', 'index.html#live'),
+            description:
+              'Both networks with NumPy, written and run in the browser step by step.',
+          },
+        ],
+      },
       {
         time: '09:30',
         title: 'Empirical risk minimization; gradient descent, part 1',
         type: 'lecture',
+        links: [
+          {
+            label: 'Boxes for tomorrow',
+            url: viz(2, 'boxes-for-tomorrow'),
+            description:
+              'How many boxes of chocolates does the shop of a museum order? A guess, its empirical risk, and a grasshopper that looks for the lowest point of a landscape.',
+          },
+          {
+            label: 'Live coding: the grasshopper',
+            url: viz(2, 'boxes-for-tomorrow', 'index.html#live'),
+            description:
+              'A look ahead, a slope, a jump, again and again: gradient descent with one number.',
+          },
+        ],
       },
       { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
       { time: '10:30', title: 'Neural networks, gradient descent', type: 'exercise' },
-      { time: '11:30', title: 'Gradient descent, part 2', type: 'lecture' },
+      {
+        time: '11:30',
+        title: 'Gradient descent, part 2',
+        type: 'lecture',
+        links: [
+          {
+            label: 'A map of guesses',
+            url: viz(2, 'map-of-guesses'),
+            description:
+              'The jump of the grasshopper with two numbers on a map, then with five numbers for the shop of the museum.',
+          },
+          {
+            label: 'Live coding: gradient descent',
+            url: viz(2, 'map-of-guesses', 'index.html#live'),
+            description:
+              'The code of the grasshopper, now with vectors.',
+          },
+        ],
+      },
       { time: '12:00', title: 'Lunch break, until 13:00', type: 'break' },
-      { time: '13:00', title: 'Training neural networks with PyTorch', type: 'lecture' },
+      {
+        time: '13:00',
+        title: 'Training neural networks with PyTorch',
+        type: 'lecture',
+        links: [
+          {
+            label: 'One minute ahead',
+            url: viz(2, 'one-minute-ahead'),
+            description:
+              'Where does the price move next? The Kaggle competition of a trading firm, a network with three layers and its PyTorch code line by line.',
+          },
+        ],
+      },
       { time: '14:00', title: 'PyTorch', type: 'exercise' },
-      { time: '15:00', title: 'Claude Code and coding agents', type: 'lecture' },
+      {
+        time: '15:00',
+        title: 'Claude Code and coding agents',
+        type: 'lecture',
+        links: [
+          {
+            label: 'An agent at work',
+            url: viz(2, 'agent-at-work'),
+            description:
+              'From a chat to an agent: what Claude Code reads, changes and runs, what the model sees, and how to check its work.',
+          },
+        ],
+      },
       { time: '15:30', title: 'Coffee break, until 16:00', type: 'break' },
       { time: '16:00', title: 'Kaggle competition with Claude Code', type: 'exercise' },
       { time: '17:00', title: 'End of the day', type: 'break' },
     ],
-    resources: [],
+    resources: [
+      {
+        group: 'Visualizations',
+        label: 'Neural networks: the carrier’s fee',
+        url: viz(2, 'carriers-fee'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Empirical risk and gradient descent: boxes for tomorrow',
+        url: viz(2, 'boxes-for-tomorrow'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Gradient descent: a map of guesses',
+        url: viz(2, 'map-of-guesses'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'PyTorch: one minute ahead',
+        url: viz(2, 'one-minute-ahead'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Coding agents: an agent at work',
+        url: viz(2, 'agent-at-work'),
+      },
+    ],
+    // Empty: no notebook is out yet. The links above get their colours and descriptions.
+    exercises: [],
   },
   {
     id: 'd3',
