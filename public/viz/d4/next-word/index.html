@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+<title>Transformers</title>
+<style>
+html, body { margin: 0; height: 100%; background: #fff; color: #222; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+#room { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+svg { display: block; }
+.field { position: absolute; box-sizing: border-box; margin: 0; padding: 0 12px; border: 0; border-radius: 4px; background: none; font: 700 30px "Helvetica Neue", Helvetica, Arial, sans-serif; user-select: text; -webkit-user-select: text; }
+.field:focus { outline: 5px solid #ffe27a; outline-offset: 1px; }
+.hint { position: absolute; padding: 4px 10px; background: #ffe27a; border-radius: 4px; font-size: 20px; white-space: nowrap; }
+#bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-top: 2px solid #222; }
+button, select { font: inherit; font-size: 15px; padding: 6px 12px; border: 2px solid #222; background: #fff; color: #222; border-radius: 6px; white-space: nowrap; }
+button:disabled { opacity: .35; }
+#parts { display: flex; gap: 4px; }
+#parts button { border-color: #b4bcc4; padding: 6px 9px; }
+#parts button.on { border-color: #222; background: #ffe27a; }
+#parts button.opens { margin-left: 18px; }
+#jump { flex: 0 1 190px; min-width: 130px; }
+#next { background: #222; color: #fff; min-width: 76px; }
+#pos { flex: 1 0 200px; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.cell, .out, .under { position: absolute; margin: 0; box-sizing: border-box; font-family: Menlo, Consolas, monospace; white-space: pre; tab-size: 4; }
+.cell { background: #f4f6f8; border: 2px solid #222; border-radius: 4px; padding: 9px 12px; color: #222; resize: none; overflow: auto; user-select: text; -webkit-user-select: text; }
+/* one cell for a whole session: the letters stand in .under, comments grey, the lines of this step yellow; the cell over it is clear */
+.under { background: #f4f6f8; border: 2px solid #222; border-radius: 4px; padding: 9px 12px; overflow: hidden; }
+.under div { height: 1lh; margin: 0 -12px; padding: 0 12px; }
+.under .new { background: #ffe27a; }
+.under .hash { color: #66707a; }
+.cell.clear { background: none; border-color: transparent; color: transparent; caret-color: #222; }
+.out .past { color: #66707a; }
+.chip:hover rect { fill: #e9edf0; }
+.out { font-size: 18px; line-height: 25px; padding: 6px 2px 6px 12px; border-left: 5px solid #169a83; overflow: auto; }
+.out.bad { border-color: #cc0000; color: #a00000; white-space: pre-wrap; }
+.fault { position: absolute; font: 18px/22px Menlo, Consolas, monospace; color: #a00000; white-space: pre-wrap; }
+.run { position: absolute; font-size: 18px; padding: 5px 16px; }
+.py { position: absolute; font-size: 17px; line-height: 18px; color: #66707a; }
+body.sheet { display: block; height: auto; overflow: visible; }
+.tile { display: inline-block; vertical-align: top; margin: 0 8px 8px 0; font-size: 13px; line-height: 18px; }
+.tile > div { position: relative; overflow: hidden; outline: 1px solid #b4bcc4; }
+.host { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+@media (max-width: 1000px) { #parts { display: none; } }
+@media (max-width: 640px) { #pos, #full { display: none; } #jump { flex: 1; min-width: 0; } }
+</style>
+</head>
+<body>
+<div id="room"><div id="stage"></div></div>
+<div id="bar"><div id="parts"></div><select id="jump" aria-label="Slide"></select><span id="pos"></span><button id="full">Full screen</button><button id="back">Back</button><button id="next">Next</button></div>
+<script>
+'use strict';
+const PAGE = {"title": "Transformers", "parts": [{"id": "refresher", "name": "Refresher: attention", "short": "Refresher", "what": "Rows go in, new rows come out.", "first": 1}, {"id": "writing", "name": "Which word comes next?", "short": "Next word", "what": "What a text model does, seen from outside.", "first": 2}, {"id": "writer", "name": "A first writer", "short": "First writer", "what": "Attention and a dictionary: enough for Wuggish.", "first": 4}, {"id": "order", "name": "Order and several heads", "short": "Order, heads", "what": "Real sentences need more: places, and several questions at once.", "first": 5}, {"id": "block", "name": "The block", "short": "The block", "what": "Attention, a small network, two shortcuts. Then the same again.", "first": 9}, {"id": "transformer", "name": "The transformer", "short": "Transformer", "what": "All parts in one diagram, and the picture of 2017.", "first": 12}], "only": false};
+const N = {"sentence": ["bootet", "divin", "kat", "feesh"], "after": ["bootet", "divin", "pussinbootz", "divefeesh"], "questions": ["legs", "fins", "wings", "runs", "boots", "swims", "dives"], "dictionary": ["kat", "dukk", "feesh", "runnin", "bootet", "swimmin", "divin", "runnerdukk", "pussinbootz", "pondukk", "divefeesh"], "D": [[1, 0, 0, 0, 0, 0, 0], [1, 0, 1, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0, 1], [1, 0, 1, 1, 0, 0, 0], [1, 0, 0, 0, 1, 0, 0], [1, 0, 1, 0, 0, 1, 0], [0, 1, 0, 0, 0, 0, 1]], "last": [1, 0, 0, 0, 1, 0, 0], "scores": [1, 1, 0, 0, 1, 0, 0, 1, 2, 1, 0], "percent": [10, 10, 4, 4, 10, 4, 4, 10, 28, 10, 4], "one": ["the", "duck", "chased", "the", "cat"], "two": ["the", "cat", "chased", "the", "duck"], "is": ["the", "duck", "chased", "cat"], "E1": [[1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0, 0, 0]], "P": [[0, 0, 0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0, 0, 0, 1]], "sum1": [[1, 0, 0, 0, 1, 0, 0, 0, 0], [0, 1, 0, 0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0, 1, 0, 0], [1, 0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 0, 1, 0, 0, 0, 0, 1]], "duck2": [0, 1, 0, 0, 0, 0, 0, 0, 1], "chased": [0, 1, 1, 1], "O": [[0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 1, 0, 0], [0, 1, 0, 0, 0, 0, 1]], "W": [[1, 0], [0, 1], [0, 0], [0, 0], [1, 0], [0, 0], [0, 1]], "b": [-1, -1], "lamps": [[0, 0], [0, 0], [1, 0], [0, 1]], "own": [1, 0, 0, 0, 0, 0, 0], "found": [0, 0, 0, 0, 1, 0, 0], "invented": {"coffee": 62, "tea": 27, "milk": 8, "soup": 2, "river": 0}, "first": {"blocks": 6, "heads": 8, "network": 2048}, "gpt3": {"blocks": 96, "parameters": "175 billion"}};
+const ICONS = {"anna": {"box": [11.5, 5.5, 192.5, 337], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M86,14 C48,14 33,42 34,74 C35,104 24,118 20,134 C36,146 62,142 74,128 L118,90 L126,50 C122,28 106,14 86,14 Z\" fill=\"#8e5400\"/><path d=\"M70,246 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"14\"/><path d=\"M106,246 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"14\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#b42a5e\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#b42a5e\"/><path d=\"M72,112 L100,112 C112,112 118,120 120,132 L140,246 C110,256 60,256 34,246 L54,132 C56,120 62,112 72,112 Z\" fill=\"#ec4b7c\"/><path d=\"M72,112 C62,112 56,120 54,132 L34,246 C42,249 52,251.5 62,252.5 L76,112 Z\" fill=\"#b42a5e\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M129,66 C129,90.3 109.75,110 86,110 C62.25,110 43,90.3 43,66 C43,41.7 62.25,22 86,22 C109.75,22 129,41.7 129,66 Z\" fill=\"#ffffff\"/><path d=\"M44,78 C40,40 58,20 88,19 C112,19 128,36 129,58 C112,56 92,48 80,38 C76,54 62,68 44,78 Z\" fill=\"#8e5400\"/><circle cx=\"94\" cy=\"70\" r=\"4.6\" fill=\"#15191e\"/><circle cx=\"116\" cy=\"70\" r=\"4.6\" fill=\"#15191e\"/><path d=\"M97,87 C101,93 110,93 114,87\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.6\"/><circle cx=\"84\" cy=\"84\" r=\"6\" fill=\"#ec4b7c\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M98,134 C110,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M98,134 C106,152 114,164 122,172\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M98,134 C106,152 114,164 122,172\" fill=\"none\" stroke=\"#ec4b7c\" stroke-width=\"20\"/></g>"}, "marco": {"box": [32.4, 5.5, 171.6, 337], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"37\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"29\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M46,218 L126,218 L126,322 L94,322 L88,250 L82,322 L50,322 Z\" fill=\"#4a545e\"/><path d=\"M46,218 L66,218 L66,322 L50,322 Z\" fill=\"#15191e\"/><path d=\"M48,318 L80,318 C90,320 96,326 96,334 L48,334 Z\" fill=\"#15191e\"/><path d=\"M94,318 L122,318 C134,320 140,326 140,334 L94,334 Z\" fill=\"#15191e\"/><path d=\"M66,112 L104,112 C118,112 124,122 124,136 L126,222 L46,222 L48,136 C48,122 54,112 66,112 Z\" fill=\"#34dbb9\"/><path d=\"M66,112 C54,112 48,122 48,136 L46,222 L66,222 L74,112 Z\" fill=\"#0b6e5c\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M128,66 C128,90.3 109.2,110 86,110 C62.8,110 44,90.3 44,66 C44,41.7 62.8,22 86,22 C109.2,22 128,41.7 128,66 Z\" fill=\"#ffffff\"/><path d=\"M58,86 C62,106 78,112 92,111 C112,110 124,100 128,82 C120,84 112,80 105,79 C94,79 84,86 70,84 Z\" fill=\"#15191e\"/><path d=\"M42,70 C36,34 56,14 90,14 C114,14 128,30 127,50 C114,42 98,42 82,44 C70,46 62,54 60,74 C56,82 48,82 42,70 Z\" fill=\"#15191e\"/><circle cx=\"94\" cy=\"66\" r=\"4.6\" fill=\"#15191e\"/><circle cx=\"116\" cy=\"66\" r=\"4.6\" fill=\"#15191e\"/><path d=\"M98,90 C102,95 110,95 114,90\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.6\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M102,136 C112,162 124,180 140,183 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M102,136 C112,162 124,180 140,183 L164,180\" fill=\"none\" stroke=\"#34dbb9\" stroke-width=\"20\"/></g>"}, "lea": {"box": [12.5, -9.1, 191.5, 351.6], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"32\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"37\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"31\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"24\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"29\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"23\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M65.16,78 C65.16,88.49 56.66,97 46.16,97 C35.67,97 27.16,88.49 27.16,78 C27.16,67.51 35.67,59 46.16,59 C56.66,59 65.16,67.51 65.16,78 Z\" fill=\"#4a545e\"/><path d=\"M59.03,59.4 C59.03,69.89 50.52,78.4 40.03,78.4 C29.53,78.4 21.03,69.89 21.03,59.4 C21.03,48.9 29.53,40.4 40.03,40.4 C50.52,40.4 59.03,48.9 59.03,59.4 Z\" fill=\"#4a545e\"/><path d=\"M63.66,40.47 C63.66,50.96 55.15,59.47 44.66,59.47 C34.16,59.47 25.66,50.96 25.66,40.47 C25.66,29.97 34.16,21.47 44.66,21.47 C55.15,21.47 63.66,29.97 63.66,40.47 Z\" fill=\"#4a545e\"/><path d=\"M77.96,25.64 C77.96,36.13 69.46,44.64 58.96,44.64 C48.47,44.64 39.96,36.13 39.96,25.64 C39.96,15.15 48.47,6.64 58.96,6.64 C69.46,6.64 77.96,15.15 77.96,25.64 Z\" fill=\"#4a545e\"/><path d=\"M98.6,18.39 C98.6,28.88 90.09,37.39 79.6,37.39 C69.1,37.39 60.6,28.88 60.6,18.39 C60.6,7.9 69.1,-0.61 79.6,-0.61 C90.09,-0.61 98.6,7.9 98.6,18.39 Z\" fill=\"#4a545e\"/><path d=\"M120.73,20.41 C120.73,30.91 112.23,39.41 101.73,39.41 C91.24,39.41 82.73,30.91 82.73,20.41 C82.73,9.92 91.24,1.41 101.73,1.41 C112.23,1.41 120.73,9.92 120.73,20.41 Z\" fill=\"#4a545e\"/><path d=\"M139.18,31.23 C139.18,41.73 130.68,50.23 120.18,50.23 C109.69,50.23 101.18,41.73 101.18,31.23 C101.18,20.74 109.69,12.23 120.18,12.23 C130.68,12.23 139.18,20.74 139.18,31.23 Z\" fill=\"#4a545e\"/><path d=\"M149.22,46.97 C149.22,57.47 140.71,65.97 130.22,65.97 C119.72,65.97 111.22,57.47 111.22,46.97 C111.22,36.48 119.72,27.97 130.22,27.97 C140.71,27.97 149.22,36.48 149.22,46.97 Z\" fill=\"#4a545e\"/><path d=\"M61,92 C61,102.49 52.49,111 42,111 C31.51,111 23,102.49 23,92 C23,81.51 31.51,73 42,73 C52.49,73 61,81.51 61,92 Z\" fill=\"#4a545e\"/><path d=\"M79,34 C79,44.49 70.49,53 60,53 C49.51,53 41,44.49 41,34 C41,23.51 49.51,15 60,15 C70.49,15 79,23.51 79,34 Z\" fill=\"#4a545e\"/><path d=\"M105,26 C105,36.49 96.49,45 86,45 C75.51,45 67,36.49 67,26 C67,15.51 75.51,7 86,7 C96.49,7 105,15.51 105,26 Z\" fill=\"#4a545e\"/><path d=\"M127,32 C127,42.49 118.49,51 108,51 C97.51,51 89,42.49 89,32 C89,21.51 97.51,13 108,13 C118.49,13 127,21.51 127,32 Z\" fill=\"#4a545e\"/><path d=\"M70,258 L70,322\" fill=\"none\" stroke=\"#4a545e\" stroke-width=\"14\"/><path d=\"M106,258 L106,322\" fill=\"none\" stroke=\"#4a545e\" stroke-width=\"14\"/><path d=\"M60,318 L80,318 C92,320 98,326 98,334 L60,334 Z\" fill=\"#8e5400\"/><path d=\"M96,318 L116,318 C128,320 134,326 134,334 L96,334 Z\" fill=\"#8e5400\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#ffffff\"/><path d=\"M50,184 L122,184 L142,262 L32,262 Z\" fill=\"#8e5400\"/><path d=\"M50,184 L122,184 L142,262 L66,262 L74,184 Z\" fill=\"#efad32\"/><path d=\"M68,112 L102,112 C116,112 121,122 121,134 L122,190 L50,190 L51,134 C51,122 56,112 68,112 Z\" fill=\"#efad32\"/><path d=\"M68,112 C56,112 51,122 51,134 L50,190 L68,190 L76,112 Z\" fill=\"#8e5400\"/><path d=\"M84,100 L92,100 C95.31,100 98,102.69 98,106 L98,112 C98,115.31 95.31,118 92,118 L84,118 C80.69,118 78,115.31 78,112 L78,106 C78,102.69 80.69,100 84,100 Z\" fill=\"#ffffff\"/><path d=\"M128,70 C128,93.75 109.2,113 86,113 C62.8,113 44,93.75 44,70 C44,46.25 62.8,27 86,27 C109.2,27 128,46.25 128,70 Z\" fill=\"#ffffff\"/><path d=\"M77,40 C77,48.28 70.28,55 62,55 C53.72,55 47,48.28 47,40 C47,31.72 53.72,25 62,25 C70.28,25 77,31.72 77,40 Z\" fill=\"#4a545e\"/><path d=\"M99,32 C99,40.28 92.28,47 84,47 C75.72,47 69,40.28 69,32 C69,23.72 75.72,17 84,17 C92.28,17 99,23.72 99,32 Z\" fill=\"#4a545e\"/><path d=\"M121,36 C121,44.28 114.28,51 106,51 C97.72,51 91,44.28 91,36 C91,27.72 97.72,21 106,21 C114.28,21 121,27.72 121,36 Z\" fill=\"#4a545e\"/><path d=\"M137,48 C137,56.28 130.28,63 122,63 C113.72,63 107,56.28 107,48 C107,39.72 113.72,33 122,33 C130.28,33 137,39.72 137,48 Z\" fill=\"#4a545e\"/><path d=\"M65,58 C65,66.28 58.28,73 50,73 C41.72,73 35,66.28 35,58 C35,49.72 41.72,43 50,43 C58.28,43 65,49.72 65,58 Z\" fill=\"#4a545e\"/><circle cx=\"94\" cy=\"72\" r=\"10.5\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><circle cx=\"118\" cy=\"72\" r=\"10.5\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><path d=\"M104.5,72 L107.5,72\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.4\"/><circle cx=\"95\" cy=\"72\" r=\"4.2\" fill=\"#15191e\"/><circle cx=\"118\" cy=\"72\" r=\"4.2\" fill=\"#15191e\"/><circle cx=\"80\" cy=\"90\" r=\"6\" fill=\"#ec4b7c\"/><path d=\"M97,93 C101,99 110,99 114,93\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"3.6\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"21\"/><path d=\"M100,136 C112,160 124,178 140,182 L188,176\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"15\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M100,136 C112,160 124,178 140,182 L150,181\" fill=\"none\" stroke=\"#efad32\" stroke-width=\"20\"/></g>"}, "cart": {"box": [167, 159, 315.5, 188.5], "svg": "<g stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"26\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"25\"/><path d=\"M279,322 C279,331.39 271.39,339 262,339 C252.61,339 245,331.39 245,322 C245,312.61 252.61,305 262,305 C271.39,305 279,312.61 279,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M431,322 C431,331.39 423.39,339 414,339 C404.61,339 397,331.39 397,322 C397,312.61 404.61,305 414,305 C423.39,305 431,312.61 431,322 Z\" fill=\"#15191e\" stroke=\"#15191e\" stroke-width=\"17\"/><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"18\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"17\"/><path d=\"M279,322 C279,331.39 271.39,339 262,339 C252.61,339 245,331.39 245,322 C245,312.61 252.61,305 262,305 C271.39,305 279,312.61 279,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M431,322 C431,331.39 423.39,339 414,339 C404.61,339 397,331.39 397,322 C397,312.61 404.61,305 414,305 C423.39,305 431,312.61 431,322 Z\" fill=\"#ffffff\" stroke=\"#ffffff\" stroke-width=\"9\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"#ffffff\"/><path d=\"M262,196 L272,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M314,196 L317,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M366,196 L363,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M418,196 L408,268\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M219,232 L458,232\" fill=\"none\" stroke=\"#d5dce2\" stroke-width=\"5\"/><path d=\"M211,196 L470,196 L446,268 L230,268 Z\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"8\"/><path d=\"M180,172 L204,172 L236,292 L440,292\" fill=\"none\" stroke=\"#15191e\" stroke-width=\"9\"/><circle cx=\"262\" cy=\"322\" r=\"14\" fill=\"#4a545e\" stroke=\"#15191e\" stroke-width=\"6\"/><circle cx=\"414\" cy=\"322\" r=\"14\" fill=\"#4a545e\" stroke=\"#15191e\" stroke-width=\"6\"/><path d=\"M180,172 L200,172\" fill=\"none\" stroke=\"#ec4b7c\" stroke-width=\"9\"/></g>"}, "cat": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><path style=\"stroke:#1a1a1a\" d=\"M60,114 C38,108 28,86 34,64 C37,54 45,51 50,56\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\"/><path style=\"stroke:#eab26c\" d=\"M60,114 C38,108 28,86 34,64 C37,54 45,51 50,56\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M138,130 L139,151 L140,172\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#cf9550\" d=\"M138,130 L139,151 L140,172\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M88,132 L90,152 L88,172\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#cf9550\" d=\"M88,132 L90,152 L88,172\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" transform=\"translate(0,0)\" d=\"M60,116 C60,100 82,94 106,96 C132,98 152,98 160,112 C166,128 154,144 130,146 C104,149 80,148 66,140 C58,134 58,126 60,116 Z\"/><path style=\"stroke:#1a1a1a\" d=\"M152,132 L153,152 L154,172\" stroke-width=\"20\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#eab26c\" d=\"M152,132 L153,152 L154,172\" stroke-width=\"13\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M72,136 L70,154 L68,172\" stroke-width=\"20\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#eab26c\" d=\"M72,136 L70,154 L68,172\" stroke-width=\"13\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" transform=\"translate(0,0)\" d=\"M58,124 C60,106 96,106 98,124 C98,138 82,146 72,146 C62,146 57,136 58,124 Z\"/><g transform=\"translate(0,0)\"><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M150,76 L153,42 L172,62 Z\"/><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M171,61 L190,40 L194,72 Z\"/><path style=\"fill:#f7dcb9\" d=\"M155,70 L157,50 L167,62 Z\"/><path style=\"fill:#f7dcb9\" d=\"M177,62 L187,49 L190,69 Z\"/><circle style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" cx=\"170\" cy=\"86\" r=\"25\"/><ellipse style=\"fill:#1a1a1a\" cx=\"181\" cy=\"81\" rx=\"4.3\" ry=\"5.8\"/><circle style=\"fill:#f9f7f1\" cx=\"182.5\" cy=\"79.2\" r=\"1.5\"/><path style=\"fill:#1a1a1a\" d=\"M190,89 l6,1 l-3,5 z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M193,96 q-4,4 -9,2\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" d=\"M186,94 L212,90 M186,98 L212,100\"/></g>"}, "cat_boots": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><path style=\"stroke:#1a1a1a\" d=\"M60,114 C38,108 28,86 34,64 C37,54 45,51 50,56\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\"/><path style=\"stroke:#eab26c\" d=\"M60,114 C38,108 28,86 34,64 C37,54 45,51 50,56\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M138,130 L139,151 L140,172\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#cf9550\" d=\"M138,130 L139,151 L140,172\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M88,132 L90,152 L88,172\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#cf9550\" d=\"M88,132 L90,152 L88,172\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(140.45,181.49) rotate(-2.73) scale(0.86)\"><path style=\"fill:#7b2c19;stroke:#1a1a1a\" stroke-width=\"3.95\" stroke-linejoin=\"round\" d=\"M-12,-30 L12,-30 L12,-13 Q27,-12 28,-4 L28,0 L-13,0 L-13,-7 Q-13,-13 -12,-19 Z\"/><path style=\"fill:#1a1a1a\" d=\"M-13,-5 L28,-5 L28,0 L-13,0 Z\"/><path style=\"fill:#c9643f;stroke:#1a1a1a\" stroke-width=\"3.95\" stroke-linejoin=\"round\" d=\"M-16,-41 L16,-41 L13,-28 L-13,-28 Z\"/></g><g transform=\"translate(87.05,181.45) rotate(5.71) scale(0.86)\"><path style=\"fill:#7b2c19;stroke:#1a1a1a\" stroke-width=\"3.95\" stroke-linejoin=\"round\" d=\"M-12,-30 L12,-30 L12,-13 Q27,-12 28,-4 L28,0 L-13,0 L-13,-7 Q-13,-13 -12,-19 Z\"/><path style=\"fill:#1a1a1a\" d=\"M-13,-5 L28,-5 L28,0 L-13,0 Z\"/><path style=\"fill:#c9643f;stroke:#1a1a1a\" stroke-width=\"3.95\" stroke-linejoin=\"round\" d=\"M-16,-41 L16,-41 L13,-28 L-13,-28 Z\"/></g><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" transform=\"translate(0,0)\" d=\"M60,116 C60,100 82,94 106,96 C132,98 152,98 160,112 C166,128 154,144 130,146 C104,149 80,148 66,140 C58,134 58,126 60,116 Z\"/><path style=\"stroke:#1a1a1a\" d=\"M152,132 L153,152 L154,172\" stroke-width=\"20\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#eab26c\" d=\"M152,132 L153,152 L154,172\" stroke-width=\"13\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M72,136 L70,154 L68,172\" stroke-width=\"20\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#eab26c\" d=\"M72,136 L70,154 L68,172\" stroke-width=\"13\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" transform=\"translate(0,0)\" d=\"M58,124 C60,106 96,106 98,124 C98,138 82,146 72,146 C62,146 57,136 58,124 Z\"/><g transform=\"translate(154.5,181.99) rotate(-2.86) scale(0.88)\"><path style=\"fill:#9b3a24;stroke:#1a1a1a\" stroke-width=\"3.86\" stroke-linejoin=\"round\" d=\"M-12,-30 L12,-30 L12,-13 Q27,-12 28,-4 L28,0 L-13,0 L-13,-7 Q-13,-13 -12,-19 Z\"/><path style=\"fill:#1a1a1a\" d=\"M-13,-5 L28,-5 L28,0 L-13,0 Z\"/><path style=\"fill:#c9643f;stroke:#1a1a1a\" stroke-width=\"3.86\" stroke-linejoin=\"round\" d=\"M-16,-41 L16,-41 L13,-28 L-13,-28 Z\"/></g><g transform=\"translate(66.9,181.94) rotate(6.34) scale(0.88)\"><path style=\"fill:#9b3a24;stroke:#1a1a1a\" stroke-width=\"3.86\" stroke-linejoin=\"round\" d=\"M-12,-30 L12,-30 L12,-13 Q27,-12 28,-4 L28,0 L-13,0 L-13,-7 Q-13,-13 -12,-19 Z\"/><path style=\"fill:#1a1a1a\" d=\"M-13,-5 L28,-5 L28,0 L-13,0 Z\"/><path style=\"fill:#c9643f;stroke:#1a1a1a\" stroke-width=\"3.86\" stroke-linejoin=\"round\" d=\"M-16,-41 L16,-41 L13,-28 L-13,-28 Z\"/></g><g transform=\"translate(0,0)\"><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M150,76 L153,42 L172,62 Z\"/><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M171,61 L190,40 L194,72 Z\"/><path style=\"fill:#f7dcb9\" d=\"M155,70 L157,50 L167,62 Z\"/><path style=\"fill:#f7dcb9\" d=\"M177,62 L187,49 L190,69 Z\"/><circle style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" cx=\"170\" cy=\"86\" r=\"25\"/><ellipse style=\"fill:#1a1a1a\" cx=\"181\" cy=\"81\" rx=\"4.3\" ry=\"5.8\"/><circle style=\"fill:#f9f7f1\" cx=\"182.5\" cy=\"79.2\" r=\"1.5\"/><path style=\"fill:#1a1a1a\" d=\"M190,89 l6,1 l-3,5 z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M193,96 q-4,4 -9,2\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" d=\"M186,94 L212,90 M186,98 L212,100\"/></g>"}, "cat_runs": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><g style=\"stroke:#77736b\" fill=\"none\" stroke-width=\"6\" stroke-linecap=\"round\"><path d=\"M44,88 h-30\"/><path d=\"M52,102 h-42\"/><path d=\"M44,116 h-26\"/></g><path style=\"stroke:#1a1a1a\" d=\"M60,106 C54,90 52,74 46,58\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\"/><path style=\"stroke:#eab26c\" d=\"M60,106 C54,90 52,74 46,58\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M140,122 L163,136 L185,140\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#cf9550\" d=\"M140,122 L163,136 L185,140\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M88,124 L66,138 L42,140\" stroke-width=\"19\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#cf9550\" d=\"M88,124 L66,138 L42,140\" stroke-width=\"12\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" transform=\"translate(0,-8)\" d=\"M60,116 C60,100 82,94 106,96 C132,98 152,98 160,112 C166,128 154,144 130,146 C104,149 80,148 66,140 C58,134 58,126 60,116 Z\"/><path style=\"stroke:#1a1a1a\" d=\"M152,124 L177,142 L198,152\" stroke-width=\"20\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#eab26c\" d=\"M152,124 L177,142 L198,152\" stroke-width=\"13\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#1a1a1a\" d=\"M72,128 L48,146 L24,154\" stroke-width=\"20\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#eab26c\" d=\"M72,128 L48,146 L24,154\" stroke-width=\"13\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" transform=\"translate(0,-8)\" d=\"M58,124 C60,106 96,106 98,124 C98,138 82,146 72,146 C62,146 57,136 58,124 Z\"/><g transform=\"translate(4,-8)\"><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M150,76 L153,42 L172,62 Z\"/><path style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M171,61 L190,40 L194,72 Z\"/><path style=\"fill:#f7dcb9\" d=\"M155,70 L157,50 L167,62 Z\"/><path style=\"fill:#f7dcb9\" d=\"M177,62 L187,49 L190,69 Z\"/><circle style=\"fill:#eab26c;stroke:#1a1a1a\" stroke-width=\"4\" cx=\"170\" cy=\"86\" r=\"25\"/><ellipse style=\"fill:#1a1a1a\" cx=\"181\" cy=\"81\" rx=\"4.3\" ry=\"5.8\"/><circle style=\"fill:#f9f7f1\" cx=\"182.5\" cy=\"79.2\" r=\"1.5\"/><path style=\"fill:#1a1a1a\" d=\"M190,89 l6,1 l-3,5 z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M193,96 q-4,4 -9,2\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" d=\"M186,94 L212,90 M186,98 L212,100\"/></g><g style=\"fill:#ddd8cd;stroke:#1a1a1a\" stroke-width=\"2.5\"><circle cx=\"40\" cy=\"174\" r=\"7.5\"/><circle cx=\"26\" cy=\"177\" r=\"5\"/><circle cx=\"15\" cy=\"179\" r=\"3.5\"/></g>"}, "duck": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><path style=\"stroke:#1a1a1a\" d=\"M100,144 L98,171\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#d6801a\" d=\"M100,144 L98,171\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(98,171) rotate(4.24)\"><path style=\"fill:#d6801a;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M-7,1 L18,-1 C22,3 20,9 15,9 L-6,9 C-10,9 -10,1 -7,1 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" d=\"M2,2 L3,9 M10,1 L11,9\"/></g><path style=\"stroke:#1a1a1a\" d=\"M114,144 L116,171\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f39a2b\" d=\"M114,144 L116,171\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(116,171) rotate(-4.24)\"><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M-7,1 L18,-1 C22,3 20,9 15,9 L-6,9 C-10,9 -10,1 -7,1 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" d=\"M2,2 L3,9 M10,1 L11,9\"/></g><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M40,96 C52,108 68,112 88,110 C114,108 140,108 154,122 C164,134 158,150 134,154 C106,158 74,156 56,144 C42,134 36,116 40,96 Z\"/><path style=\"fill:#e6e1d6;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M70,120 C88,110 124,112 140,124 C132,138 106,142 86,138 C76,136 60,132 52,122 C58,124 64,122 70,120 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M66,126 C76,128 86,128 96,126 M78,132 C88,134 100,134 110,131\"/><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M126,118 C126,100 132,88 140,80 L163,82 C158,94 154,108 152,126 Z\"/><g transform=\"translate(0,0)\"><circle style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" cx=\"152\" cy=\"66\" r=\"20\"/><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M167,60 C179,56 195,60 201,68 C197,74 183,76 169,73 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.2\" fill=\"none\" stroke-linecap=\"round\" d=\"M171,67 C181,68 191,68 199,68\"/><circle style=\"fill:#1a1a1a\" cx=\"157\" cy=\"60\" r=\"4\"/><circle style=\"fill:#f9f7f1\" cx=\"158.4\" cy=\"58.6\" r=\"1.3\"/></g>"}, "duck_boots": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><path style=\"stroke:#1a1a1a\" d=\"M100,144 L98,171\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#d6801a\" d=\"M100,144 L98,171\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(97.58,176.73) rotate(4.24) scale(0.72)\"><path style=\"fill:#7b2c19;stroke:#1a1a1a\" stroke-width=\"4.72\" stroke-linejoin=\"round\" d=\"M-12,-30 L12,-30 L12,-13 Q27,-12 28,-4 L28,0 L-13,0 L-13,-7 Q-13,-13 -12,-19 Z\"/><path style=\"fill:#1a1a1a\" d=\"M-13,-5 L28,-5 L28,0 L-13,0 Z\"/><path style=\"fill:#c9643f;stroke:#1a1a1a\" stroke-width=\"4.72\" stroke-linejoin=\"round\" d=\"M-16,-41 L16,-41 L13,-28 L-13,-28 Z\"/></g><path style=\"stroke:#1a1a1a\" d=\"M114,144 L116,171\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f39a2b\" d=\"M114,144 L116,171\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(116.42,176.73) rotate(-4.24) scale(0.72)\"><path style=\"fill:#9b3a24;stroke:#1a1a1a\" stroke-width=\"4.72\" stroke-linejoin=\"round\" d=\"M-12,-30 L12,-30 L12,-13 Q27,-12 28,-4 L28,0 L-13,0 L-13,-7 Q-13,-13 -12,-19 Z\"/><path style=\"fill:#1a1a1a\" d=\"M-13,-5 L28,-5 L28,0 L-13,0 Z\"/><path style=\"fill:#c9643f;stroke:#1a1a1a\" stroke-width=\"4.72\" stroke-linejoin=\"round\" d=\"M-16,-41 L16,-41 L13,-28 L-13,-28 Z\"/></g><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M40,96 C52,108 68,112 88,110 C114,108 140,108 154,122 C164,134 158,150 134,154 C106,158 74,156 56,144 C42,134 36,116 40,96 Z\"/><path style=\"fill:#e6e1d6;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M70,120 C88,110 124,112 140,124 C132,138 106,142 86,138 C76,136 60,132 52,122 C58,124 64,122 70,120 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M66,126 C76,128 86,128 96,126 M78,132 C88,134 100,134 110,131\"/><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M126,118 C126,100 132,88 140,80 L163,82 C158,94 154,108 152,126 Z\"/><g transform=\"translate(0,0)\"><circle style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" cx=\"152\" cy=\"66\" r=\"20\"/><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M167,60 C179,56 195,60 201,68 C197,74 183,76 169,73 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.2\" fill=\"none\" stroke-linecap=\"round\" d=\"M171,67 C181,68 191,68 199,68\"/><circle style=\"fill:#1a1a1a\" cx=\"157\" cy=\"60\" r=\"4\"/><circle style=\"fill:#f9f7f1\" cx=\"158.4\" cy=\"58.6\" r=\"1.3\"/></g>"}, "duck_runs": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><g style=\"stroke:#77736b\" fill=\"none\" stroke-width=\"6\" stroke-linecap=\"round\"><path d=\"M40,70 h-30\"/><path d=\"M48,84 h-42\"/><path d=\"M40,98 h-26\"/></g><g style=\"fill:#ddd8cd;stroke:#1a1a1a\" stroke-width=\"2.5\"><circle cx=\"52\" cy=\"174\" r=\"7.5\"/><circle cx=\"38\" cy=\"177\" r=\"5\"/><circle cx=\"27\" cy=\"179\" r=\"3.5\"/></g><path style=\"stroke:#1a1a1a\" d=\"M102,150 L76,170\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#d6801a\" d=\"M102,150 L76,170\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(76,170) rotate(52.43)\"><path style=\"fill:#d6801a;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M-7,1 L18,-1 C22,3 20,9 15,9 L-6,9 C-10,9 -10,1 -7,1 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" d=\"M2,2 L3,9 M10,1 L11,9\"/></g><path style=\"stroke:#1a1a1a\" d=\"M114,148 L138,171\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f39a2b\" d=\"M114,148 L138,171\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(138,171) rotate(-46.22)\"><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M-7,1 L18,-1 C22,3 20,9 15,9 L-6,9 C-10,9 -10,1 -7,1 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" d=\"M2,2 L3,9 M10,1 L11,9\"/></g><g transform=\"rotate(-34 106 142)\"><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M40,96 C52,108 68,112 88,110 C114,108 140,108 154,122 C164,134 158,150 134,154 C106,158 74,156 56,144 C42,134 36,116 40,96 Z\"/><path style=\"fill:#e6e1d6;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M70,120 C88,110 124,112 140,124 C132,138 106,142 86,138 C76,136 60,132 52,122 C58,124 64,122 70,120 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M66,126 C76,128 86,128 96,126 M78,132 C88,134 100,134 110,131\"/></g><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M120,104 C120,84 124,66 128,52 L148,54 C146,70 146,88 146,102 Z\"/><g transform=\"translate(-12,-26)\"><circle style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" cx=\"152\" cy=\"66\" r=\"20\"/><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M167,60 C179,56 195,60 201,68 C197,74 183,76 169,73 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.2\" fill=\"none\" stroke-linecap=\"round\" d=\"M171,67 C181,68 191,68 199,68\"/><circle style=\"fill:#1a1a1a\" cx=\"157\" cy=\"60\" r=\"4\"/><circle style=\"fill:#f9f7f1\" cx=\"158.4\" cy=\"58.6\" r=\"1.3\"/></g>"}, "duck_swims": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><path style=\"fill:#8cbfe6\" d=\"M0,140 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 L220,200 L0,200 Z\"/><g transform=\"translate(0,6)\"><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M40,96 C52,108 68,112 88,110 C114,108 140,108 154,122 C164,134 158,150 134,154 C106,158 74,156 56,144 C42,134 36,116 40,96 Z\"/><path style=\"fill:#e6e1d6;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M70,120 C88,110 124,112 140,124 C132,138 106,142 86,138 C76,136 60,132 52,122 C58,124 64,122 70,120 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M66,126 C76,128 86,128 96,126 M78,132 C88,134 100,134 110,131\"/><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M126,118 C126,100 132,88 140,80 L163,82 C158,94 154,108 152,126 Z\"/><g transform=\"translate(0,0)\"><circle style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" cx=\"152\" cy=\"66\" r=\"20\"/><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M167,60 C179,56 195,60 201,68 C197,74 183,76 169,73 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.2\" fill=\"none\" stroke-linecap=\"round\" d=\"M171,67 C181,68 191,68 199,68\"/><circle style=\"fill:#1a1a1a\" cx=\"157\" cy=\"60\" r=\"4\"/><circle style=\"fill:#f9f7f1\" cx=\"158.4\" cy=\"58.6\" r=\"1.3\"/></g></g><path style=\"fill:#8cbfe6\" fill-opacity=\"0.5\" d=\"M0,140 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 L220,200 L0,200 Z\"/><g transform=\"translate(0,6)\" opacity=\"0.92\"><path style=\"stroke:#1a1a1a\" d=\"M98,156 L80,172\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#d6801a\" d=\"M98,156 L80,172\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(80,172) rotate(48.37)\"><path style=\"fill:#d6801a;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M-7,1 L18,-1 C22,3 20,9 15,9 L-6,9 C-10,9 -10,1 -7,1 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" d=\"M2,2 L3,9 M10,1 L11,9\"/></g><path style=\"stroke:#1a1a1a\" d=\"M116,156 L136,175\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f39a2b\" d=\"M116,156 L136,175\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(136,175) rotate(-46.47)\"><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M-7,1 L18,-1 C22,3 20,9 15,9 L-6,9 C-10,9 -10,1 -7,1 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" d=\"M2,2 L3,9 M10,1 L11,9\"/></g></g><path style=\"stroke:#d4e9f7\" fill=\"none\" stroke-width=\"3\" stroke-linecap=\"round\" d=\"M54,160 q7,-4 14,0 q7,4 14,0 M126,160 q7,-4 14,0 q7,4 14,0 M22,178 q7,-4 14,0 q7,4 14,0 M94,178 q7,-4 14,0 q7,4 14,0 M166,178 q7,-4 14,0 q7,4 14,0\"/><path style=\"stroke:#2d78b4\" fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M0,140 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0\"/><path style=\"stroke:#2d78b4\" fill=\"none\" stroke-width=\"3.5\" stroke-linecap=\"round\" d=\"M28,134 q-8,4 -16,2 M176,134 q8,4 16,2\"/>"}, "duck_dives": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><path style=\"fill:#8cbfe6\" d=\"M0,18 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 L220,200 L0,200 Z\"/><path style=\"fill:#3f7fbf\" fill-opacity=\"0.45\" d=\"M0,84 C66,77 154,91 220,84 L220,200 L0,200 Z\"/><path style=\"fill:#3f7fbf\" fill-opacity=\"0.75\" d=\"M0,140 C66,133 154,147 220,140 L220,200 L0,200 Z\"/><path style=\"fill:#ffffff\" fill-opacity=\"0.16\" d=\"M52,18 L74,18 L40,200 L6,200 Z\"/><path style=\"fill:#ffffff\" fill-opacity=\"0.16\" d=\"M118,18 L132,18 L116,200 L88,200 Z\"/><g transform=\"translate(4,46) scale(0.86) rotate(6 100 98)\"><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M40,74 C54,84 70,86 90,84 C116,82 142,82 158,90 C170,98 166,114 142,118 C114,122 80,120 60,110 C46,102 36,88 40,74 Z\"/><g transform=\"translate(6,-26)\"><path style=\"fill:#e6e1d6;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M70,120 C88,110 124,112 140,124 C132,138 106,142 86,138 C76,136 60,132 52,122 C58,124 64,122 70,120 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M66,126 C76,128 86,128 96,126 M78,132 C88,134 100,134 110,131\"/></g><path style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M146,88 C156,82 166,76 174,72 L184,90 C176,94 166,100 156,110 Z\"/><g transform=\"translate(32,8)\"><circle style=\"fill:#fdfcf8;stroke:#1a1a1a\" stroke-width=\"4\" cx=\"152\" cy=\"66\" r=\"20\"/><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M167,60 C179,56 195,60 201,68 C197,74 183,76 169,73 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.2\" fill=\"none\" stroke-linecap=\"round\" d=\"M171,67 C181,68 191,68 199,68\"/><circle style=\"fill:#1a1a1a\" cx=\"157\" cy=\"60\" r=\"4\"/><circle style=\"fill:#f9f7f1\" cx=\"158.4\" cy=\"58.6\" r=\"1.3\"/></g><path style=\"stroke:#1a1a1a\" d=\"M180,65 C175,63 169,65 165,70\" stroke-width=\"9.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f9ee19\" d=\"M180,65 C175,63 169,65 165,70\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse style=\"stroke:#1a1a1a\" fill=\"none\" stroke-width=\"9.5\" cx=\"190\" cy=\"67\" rx=\"10.5\" ry=\"9\"/><ellipse style=\"stroke:#f9ee19\" fill=\"none\" stroke-width=\"4.5\" cx=\"190\" cy=\"67\" rx=\"10.5\" ry=\"9\"/><ellipse style=\"fill:#e8f6fc\" fill-opacity=\"0.55\" cx=\"190\" cy=\"67\" rx=\"8.5\" ry=\"7\"/><path style=\"stroke:#ffffff\" fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\" d=\"M185.275,64.75 q2.1,-3.6 5.775,-4.05\"/><path style=\"stroke:#1a1a1a\" d=\"M198,78 C192,88 180,90 176,82 L172,38\" stroke-width=\"11\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f9ee19\" d=\"M198,78 C192,88 180,90 176,82 L172,38\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect style=\"fill:#f9ee19;stroke:#1a1a1a\" stroke-width=\"2.5\" x=\"166\" y=\"31\" width=\"12\" height=\"9\" rx=\"2.5\"/></g><path style=\"fill:#8cbfe6\" fill-opacity=\"0.16\" d=\"M0,18 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 L220,200 L0,200 Z\"/><g transform=\"translate(4,46) scale(0.86) rotate(6 100 98)\" opacity=\"0.92\"><path style=\"stroke:#1a1a1a\" d=\"M80,106 L46,112\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#d6801a\" d=\"M80,106 L46,112\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(46,112) rotate(79.99)\"><path style=\"fill:#d6801a;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M-7,1 L18,-1 C22,3 20,9 15,9 L-6,9 C-10,9 -10,1 -7,1 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" d=\"M2,2 L3,9 M10,1 L11,9\"/></g><path style=\"stroke:#1a1a1a\" d=\"M92,112 L56,126\" stroke-width=\"11.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f39a2b\" d=\"M92,112 L56,126\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(56,126) rotate(68.75)\"><path style=\"fill:#f39a2b;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M-7,1 L18,-1 C22,3 20,9 15,9 L-6,9 C-10,9 -10,1 -7,1 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2\" fill=\"none\" d=\"M2,2 L3,9 M10,1 L11,9\"/></g></g><g style=\"fill:#eef6fc;stroke:#2d78b4\" stroke-width=\"2.5\"><circle cx=\"153\" cy=\"64\" r=\"3.5\"/><circle cx=\"158\" cy=\"50\" r=\"4.5\"/><circle cx=\"152\" cy=\"34\" r=\"5.5\"/></g><path style=\"stroke:#d4e9f7\" fill=\"none\" stroke-width=\"3\" stroke-linecap=\"round\" d=\"M24,38 q7,-4 14,0 q7,4 14,0 M146,52 q7,-4 14,0 q7,4 14,0\"/><path style=\"stroke:#2d78b4\" fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M0,18 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0\"/>"}, "fish": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><g transform=\"translate(112,136)\"><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-48,0 L-82,-30 C-88,-12 -88,12 -82,30 Z\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-18,-26 C-10,-46 14,-48 28,-24 Z\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-8,26 C-2,40 14,42 20,24 Z\"/><path style=\"fill:#ee6c4d;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M-54,0 C-34,-34 32,-38 62,-10 C69,-4 69,4 62,10 C32,38 -34,34 -54,0 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\" d=\"M38,-20 C30,-8 30,8 38,20\"/><circle style=\"fill:#1a1a1a\" cx=\"49\" cy=\"-7\" r=\"5.5\"/><circle style=\"fill:#f9f7f1\" cx=\"50.8\" cy=\"-8.8\" r=\"1.7\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M66,3 q-6,4 -11,2\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M22,2 C12,8 6,16 8,24 C18,20 26,12 28,4 Z\"/></g>"}, "fish_swims": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><path style=\"fill:#8cbfe6\" d=\"M0,84 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 L220,200 L0,200 Z\"/><g transform=\"translate(112,136)\"><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-48,0 L-82,-30 C-88,-12 -88,12 -82,30 Z\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-18,-26 C-10,-46 14,-48 28,-24 Z\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-8,26 C-2,40 14,42 20,24 Z\"/><path style=\"fill:#ee6c4d;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M-54,0 C-34,-34 32,-38 62,-10 C69,-4 69,4 62,10 C32,38 -34,34 -54,0 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\" d=\"M38,-20 C30,-8 30,8 38,20\"/><circle style=\"fill:#1a1a1a\" cx=\"49\" cy=\"-7\" r=\"5.5\"/><circle style=\"fill:#f9f7f1\" cx=\"50.8\" cy=\"-8.8\" r=\"1.7\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M66,3 q-6,4 -11,2\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M22,2 C12,8 6,16 8,24 C18,20 26,12 28,4 Z\"/></g><g style=\"fill:#eef6fc;stroke:#2d78b4\" stroke-width=\"2.5\"><circle cx=\"186\" cy=\"112\" r=\"4.5\"/><circle cx=\"194\" cy=\"98\" r=\"6\"/></g><path style=\"fill:#8cbfe6\" fill-opacity=\"0.12\" d=\"M0,84 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 L220,200 L0,200 Z\"/><path style=\"stroke:#d4e9f7\" fill=\"none\" stroke-width=\"3\" stroke-linecap=\"round\" d=\"M54,104 q7,-4 14,0 q7,4 14,0 M126,104 q7,-4 14,0 q7,4 14,0 M22,122 q7,-4 14,0 q7,4 14,0 M94,122 q7,-4 14,0 q7,4 14,0 M166,122 q7,-4 14,0 q7,4 14,0 M54,140 q7,-4 14,0 q7,4 14,0 M126,140 q7,-4 14,0 q7,4 14,0 M22,158 q7,-4 14,0 q7,4 14,0 M94,158 q7,-4 14,0 q7,4 14,0 M166,158 q7,-4 14,0 q7,4 14,0 M54,176 q7,-4 14,0 q7,4 14,0 M126,176 q7,-4 14,0 q7,4 14,0 M22,194 q7,-4 14,0 q7,4 14,0 M94,194 q7,-4 14,0 q7,4 14,0 M166,194 q7,-4 14,0 q7,4 14,0\"/><path style=\"stroke:#2d78b4\" fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M0,84 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0\"/>"}, "fish_dives": {"box": [0.0, 0.0, 220.0, 200.0], "svg": "<line style=\"stroke:#d8d4ca\" stroke-width=\"2\" x1=\"12\" y1=\"185\" x2=\"208\" y2=\"185\"/><path style=\"fill:#8cbfe6\" d=\"M0,18 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 L220,200 L0,200 Z\"/><path style=\"fill:#3f7fbf\" fill-opacity=\"0.45\" d=\"M0,84 C66,77 154,91 220,84 L220,200 L0,200 Z\"/><path style=\"fill:#3f7fbf\" fill-opacity=\"0.75\" d=\"M0,140 C66,133 154,147 220,140 L220,200 L0,200 Z\"/><path style=\"fill:#ffffff\" fill-opacity=\"0.16\" d=\"M52,18 L74,18 L40,200 L6,200 Z\"/><path style=\"fill:#ffffff\" fill-opacity=\"0.16\" d=\"M118,18 L132,18 L116,200 L88,200 Z\"/><g transform=\"translate(106,142) rotate(6)\"><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-48,0 L-82,-30 C-88,-12 -88,12 -82,30 Z\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-18,-26 C-10,-46 14,-48 28,-24 Z\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M-8,26 C-2,40 14,42 20,24 Z\"/><path style=\"fill:#ee6c4d;stroke:#1a1a1a\" stroke-width=\"4\" stroke-linejoin=\"round\" d=\"M-54,0 C-34,-34 32,-38 62,-10 C69,-4 69,4 62,10 C32,38 -34,34 -54,0 Z\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\" d=\"M38,-20 C30,-8 30,8 38,20\"/><circle style=\"fill:#1a1a1a\" cx=\"49\" cy=\"-7\" r=\"5.5\"/><circle style=\"fill:#f9f7f1\" cx=\"50.8\" cy=\"-8.8\" r=\"1.7\"/><path style=\"stroke:#1a1a1a\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" d=\"M66,3 q-6,4 -11,2\"/><path style=\"fill:#f6a58c;stroke:#1a1a1a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M22,2 C12,8 6,16 8,24 C18,20 26,12 28,4 Z\"/><path style=\"stroke:#1a1a1a\" d=\"M41,-11 C38,-18 36,-24 34,-30\" stroke-width=\"9.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f9ee19\" d=\"M41,-11 C38,-18 36,-24 34,-30\" stroke-width=\"4.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse style=\"stroke:#1a1a1a\" fill=\"none\" stroke-width=\"9.5\" cx=\"50\" cy=\"-8\" rx=\"9.5\" ry=\"8.5\"/><ellipse style=\"stroke:#f9ee19\" fill=\"none\" stroke-width=\"4.5\" cx=\"50\" cy=\"-8\" rx=\"9.5\" ry=\"8.5\"/><ellipse style=\"fill:#e8f6fc\" fill-opacity=\"0.55\" cx=\"50\" cy=\"-8\" rx=\"7.5\" ry=\"6.5\"/><path style=\"stroke:#ffffff\" fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\" d=\"M45.725,-10.125 q1.9000000000000001,-3.4000000000000004 5.2250000000000005,-3.825\"/><path style=\"stroke:#1a1a1a\" d=\"M63,5 C58,13 48,13 44,5 L40,-60\" stroke-width=\"11\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f9ee19\" d=\"M63,5 C58,13 48,13 44,5 L40,-60\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect style=\"fill:#f9ee19;stroke:#1a1a1a\" stroke-width=\"2.5\" x=\"34\" y=\"-67\" width=\"12\" height=\"9\" rx=\"2.5\"/></g><path style=\"fill:#8cbfe6\" fill-opacity=\"0.12\" d=\"M0,18 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 L220,200 L0,200 Z\"/><g style=\"fill:#eef6fc;stroke:#2d78b4\" stroke-width=\"2.5\"><circle cx=\"148\" cy=\"72\" r=\"3.5\"/><circle cx=\"153\" cy=\"58\" r=\"4.5\"/><circle cx=\"147\" cy=\"42\" r=\"5.5\"/></g><path style=\"stroke:#d4e9f7\" fill=\"none\" stroke-width=\"3\" stroke-linecap=\"round\" d=\"M24,38 q7,-4 14,0 q7,4 14,0 M146,52 q7,-4 14,0 q7,4 14,0\"/><path style=\"stroke:#2d78b4\" fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M0,18 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0 q5.5,-5 11,0 q5.5,5 11,0\"/>"}, "boot": {"box": [0.0, 0.0, 60.0, 60.0], "svg": "<g transform=\"translate(24,50.5) rotate(0) scale(1)\"><path style=\"fill:#9b3a24;stroke:#1a1a1a\" stroke-width=\"3.4\" stroke-linejoin=\"round\" d=\"M-12,-30 L12,-30 L12,-13 Q27,-12 28,-4 L28,0 L-13,0 L-13,-7 Q-13,-13 -12,-19 Z\"/><path style=\"fill:#1a1a1a\" d=\"M-13,-5 L28,-5 L28,0 L-13,0 Z\"/><path style=\"fill:#c9643f;stroke:#1a1a1a\" stroke-width=\"3.4\" stroke-linejoin=\"round\" d=\"M-16,-41 L16,-41 L13,-28 L-13,-28 Z\"/></g>"}, "mask": {"box": [0.0, 0.0, 76.0, 76.0], "svg": "<g transform=\"translate(-147,-23)\"><ellipse style=\"stroke:#1a1a1a\" fill=\"none\" stroke-width=\"9.5\" cx=\"190\" cy=\"67\" rx=\"10.5\" ry=\"9\"/><ellipse style=\"stroke:#f9ee19\" fill=\"none\" stroke-width=\"4.5\" cx=\"190\" cy=\"67\" rx=\"10.5\" ry=\"9\"/><ellipse style=\"fill:#e8f6fc\" fill-opacity=\"0.55\" cx=\"190\" cy=\"67\" rx=\"8.5\" ry=\"7\"/><path style=\"stroke:#ffffff\" fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\" d=\"M185.275,64.75 q2.1,-3.6 5.775,-4.05\"/><path style=\"stroke:#1a1a1a\" d=\"M198,78 C192,88 180,90 176,82 L172,38\" stroke-width=\"11\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path style=\"stroke:#f9ee19\" d=\"M198,78 C192,88 180,90 176,82 L172,38\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect style=\"fill:#f9ee19;stroke:#1a1a1a\" stroke-width=\"2.5\" x=\"166\" y=\"31\" width=\"12\" height=\"9\" rx=\"2.5\"/></g>"}};
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const INK = '#222222', GREY = '#66707a', PALE = '#b4bcc4', HAIR = '#dfe3e7', LIT = '#ffe27a', HOT = '#e8590c', WHITE = '#ffffff';
+const ROLES = {
+  theta: { f: '#fbe2b0', c: '#c98a0a', t: '#8e5400' },
+  data: { f: '#d5e5fb', c: '#3a78d6', t: '#1f5fc0' },
+  yhat: { f: '#c8f3e8', c: '#169a83', t: '#0b6e5c' },
+  loss: { f: '#fbd2de', c: '#d63f6f', t: '#b42a5e' },
+  valid: { f: '#e4ebb5', c: '#7f8d17', t: '#5f6a0c' },
+  test: { f: '#e7daf8', c: '#8557c9', t: '#6438a8' },
+  calc: { f: '#e9edf0', c: '#66707a', t: '#222222' },
+  plain: { f: '#ffffff', c: '#222222', t: '#222222' },
+};
+const role = r => { const q = ROLES[r || 'plain']; if (!q) throw new Error('no role ' + r); return q; };
+const SYMBOLS = {
+  theta: ['\u03b8', 'theta'], y: ['y', 'data'], x: ['x', 'data'], X: ['X', 'data'], yhat: ['\u0177', 'yhat'],
+  L: ['L', 'loss'], R: ['R', 'loss'], l: ['l', 'loss'], eps: ['\u03b5', null], alpha: ['\u03b1', null], nabla: ['\u2207', null], pi: ['\u03c0', null],
+  W: ['W', 'theta'], b: ['b', 'theta'], H: ['H', 'calc'],
+  u: ['u', 'theta'], U: ['U', 'theta'], p: ['p', 'yhat'], n: ['n', null], m: ['m', null], k: ['k', null], i: ['i', null], j: ['j', null],
+};
+const FONT = { sans: '"Helvetica Neue", Helvetica, Arial, sans-serif', serif: '"Times New Roman", Times, serif', mono: 'Menlo, Consolas, monospace' };
+
+let G = null, LAYER = null, SCREEN = null, STILL = false;
+const E = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); (p || G).appendChild(e); return e; };
+const group = (a, fn) => { const g = G; G = E('g', a, g); fn(); G = g; };
+const fade = (op, fn) => group({ opacity: op }, fn);
+const at = (x, y, s, fn) => group({ transform: `translate(${x},${y}) scale(${s})` }, fn);
+const range = n => Array.from({ length: n }, (_, i) => i);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (v, d = 2) => { if (typeof v !== 'number') return String(v); if (Math.abs(v) >= 1e7) return v.toExponential(1).replace(/-/g, '\u2212'); const r = Number((v + Math.sign(v) * 1e-9).toFixed(d)); return (Object.is(r, -0) ? 0 : r).toLocaleString('en-US', { maximumFractionDigits: d }).replace(/-/g, '\u2212'); };
+
+function runsOf(str, o) {
+  const out = [], base = { font: o.m ? 'serif' : 'sans', b: !!o.b, i: false, c: o.c || INK, k: 1, up: 0 };
+  let last = base;
+  const push = (t, p) => { if (t === '') return; const r = Object.assign({}, base, p, { t }); out.push(r); if (!r.up) last = r; };
+  const plain = t => o.m ? t.replace(/-/g, '\u2212').replace(/ x /g, ' \u00d7 ') : t.replace(/(^|[\s(=,])-(?=\d)/g, '$1\u2212').replace(/(\d) x (?=\d)/g, '$1 \u00d7 ');
+  const re = /`([^`]*)`|\*\*([^*]+)\*\*|@([A-Za-z]+)|([_^])(?:\{([^}]*)\}|([A-Za-z0-9*]))|([^`*@_^]+|[\s\S])/g;
+  for (let q; (q = re.exec(str));) {
+    if (q[1] != null) push(q[1], { font: 'mono', k: .9 });
+    else if (q[2] != null) push(plain(q[2]), { b: true });
+    else if (q[3] != null) { const s = SYMBOLS[q[3]]; if (!s) throw new Error('no symbol @' + q[3]); push(s[0], { font: 'serif', i: s[0] !== '\u2207', k: o.m ? 1 : 1.12, c: o.c || (s[1] ? ROLES[s[1]].t : INK) }); }
+    else if (q[4]) push(plain(q[5] != null ? q[5] : q[6]), { font: last.font, i: false, k: last.k * .68, up: q[4] === '^' ? .38 : -.24, c: last.c, b: last.b });
+    else push(plain(q[7]), {});
+  }
+  return out;
+}
+const pen = document.createElement('canvas').getContext('2d');
+const wide = (r, s) => { pen.font = `${r.i ? 'italic ' : ''}${r.b ? 700 : 400} ${s * r.k}px ${FONT[r.font]}`; return pen.measureText(r.t).width; };
+function layout(str, s, o) {
+  const atoms = [], max = o.w || 1e9;
+  let word = null;
+  for (const r of runsOf(String(str), o)) for (const t of r.t.split(/(\n| +)/)) {
+    if (t === '') continue;
+    const gap = t === '\n' ? 'line' : /^ +$/.test(t) ? 'space' : '', q = Object.assign({}, r, { t }), w = gap === 'line' ? 0 : wide(q, s);
+    if (gap) { atoms.push({ gap, runs: [q], w }); word = null; } else { if (!word) atoms.push(word = { gap: '', runs: [], w: 0 }); word.runs.push(q); word.w += w; }
+  }
+  const lines = [{ runs: [], w: 0 }];
+  let held = null;
+  for (const a of atoms) {
+    let ln = lines[lines.length - 1];
+    if (a.gap === 'line') { lines.push({ runs: [], w: 0 }); held = null; continue; }
+    if (a.gap) { held = a; continue; }
+    if (ln.runs.length && ln.w + (held ? held.w : 0) + a.w > max) { lines.push(ln = { runs: [], w: 0 }); held = null; }
+    for (const q of held && ln.runs.length ? [held, a] : [a]) { ln.runs.push(...q.runs); ln.w += q.w; }
+    held = null;
+  }
+  return lines;
+}
+const width = (str, s = 22, o = {}) => Math.max(...layout(str, s, o).map(l => l.w));
+function T(x, y, str, o = {}) {
+  const s = o.s || 22, lh = (o.lh || 1.28) * s, lines = layout(str, s, o), w = Math.max(...lines.map(l => l.w));
+  const e = E('text', { class: 't', 'data-s': s, transform: o.turn ? `rotate(${o.turn} ${x} ${y})` : null });
+  lines.forEach((ln, i) => {
+    let px = x - (o.a === 'middle' ? ln.w / 2 : o.a === 'end' ? ln.w : 0);
+    ln.runs.forEach(r => {
+      const t = E('tspan', { x: px.toFixed(2), y: (y + i * lh - r.up * s).toFixed(2), 'font-family': FONT[r.font], 'font-size': (s * r.k).toFixed(2), 'font-weight': r.b ? 700 : 400, 'font-style': r.i ? 'italic' : 'normal', fill: r.c }, e);
+      t.textContent = r.t; px += wide(r, s);
+    });
+  });
+  return { x: x - (o.a === 'middle' ? w / 2 : o.a === 'end' ? w : 0), y: y - s, w, h: (lines.length - 1) * lh + 1.25 * s };
+}
+const F = (x, y, str, o = {}) => T(x, y, str, Object.assign({ s: 40, m: true }, o));   // a formula
+const link = (x, y, str, url, o = {}) => { const g = G; G = E('a', { href: url, target: '_blank', rel: 'noopener', 'text-decoration': 'underline' }, g); const b = T(x, y, str, Object.assign({ c: '#1f5fc0' }, o)); G = g; return b; };
+const say = str => T(40, 92, str, { s: 23, w: 1200 });                                 // the sentence under the title
+function chip(x, y, str, to, o = {}) {
+  const s = o.s || 22, w = width(str, s) + 78, h = 2 * s, left = o.a === 'end' ? x - w : x, m = y + h / 2, g = G;
+  G = E('a', { href: to, class: 'chip' }, g);
+  box(left, y, w, h, { r: h / 2 }); T(left + (o.back ? 58 : 20), m + s * .36, str, { s });
+  arrow(o.back ? [[left + 46, m], [left + 18, m]] : [[left + w - 46, m], [left + w - 18, m]], { w: 2.5 });
+  G = g; return { x: left, y, w, h };
+}
+function note(x, y, w, str, o = {}) {
+  const s = o.s || 20, lines = layout(str, s, { w: w - 24 }), h = lines.length * s * 1.28 + 18, cx = x + w / 2, cy = y + h / 2;
+  if (o.to) {
+    const [tx, ty] = o.to, inX = tx > x && tx < x + w, inY = ty > y && ty < y + h;
+    const px = inX ? tx : tx < x ? x : x + w, py = inX ? (ty < y ? y : y + h) : inY ? ty : cy;
+    line(px, py, tx, ty, { w: 1.5 }); E('circle', { cx: tx, cy: ty, r: 3.5, fill: INK });
+  }
+  box(x, y, w, h, { r: 4, w: 1.5 });
+  T(x + 12, y + 9 + s * .95, str, { s, w: w - 24 });
+  return { x, y, w, h };
+}
+
+const box = (x, y, w, h, o = {}) => E('rect', { x, y, width: Math.max(0, w), height: Math.max(0, h), rx: o.r == null ? 3 : o.r, fill: o.f || (o.role ? role(o.role).f : WHITE), stroke: o.c || (o.role ? role(o.role).c : INK), 'stroke-width': o.w == null ? 2 : o.w, 'stroke-dasharray': o.d });
+const line = (x1, y1, x2, y2, o = {}) => E('line', { x1, y1, x2, y2, stroke: o.c || INK, 'stroke-width': o.w || 2, 'stroke-dasharray': o.d, 'stroke-linecap': 'round' });
+const path = (d, o = {}) => E('path', { d: typeof d === 'string' ? d : 'M' + d.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L') + (o.z ? ' Z' : ''), fill: o.f || 'none', stroke: o.c || INK, 'stroke-width': o.w == null ? 2.5 : o.w, 'stroke-dasharray': o.d, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+const dot = (x, y, o = {}) => E('circle', { cx: x, cy: y, r: o.r || 8, fill: o.f || (o.role ? role(o.role).c : INK), stroke: o.c || WHITE, 'stroke-width': o.w == null ? 2 : o.w });
+const ring = (x, y, w, h, o = {}) => box(x - 5, y - 5, w + 10, h + 10, { f: 'none', c: o.c || HOT, w: 4, r: 8 });
+function arrow(p, o = {}) {
+  const c = o.c || INK, w = o.w || 2.5, h = o.h || 6 + 3 * w, [x2, y2] = p[p.length - 1], [x1, y1] = p[p.length - 2], a = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
+  const k = Math.min(h * .8, len * .9), q = p.slice(0, -1).concat([[x2 - k * Math.cos(a), y2 - k * Math.sin(a)]]);
+  path(q, { c, w, d: o.d });
+  E('path', { d: `M${x2},${y2} L${x2 - h * Math.cos(a - .42)},${y2 - h * Math.sin(a - .42)} L${x2 - h * Math.cos(a + .42)},${y2 - h * Math.sin(a + .42)} Z`, fill: c });
+}
+const fly = (x1, y1, x2, y2) => arrow([[x1, y1], [x2, y2]], { c: HOT, w: 3, d: '9 6' });          // a number that goes there
+function span(x1, x2, y, str, o = {}) {
+  const c = o.c || INK, s = o.s || 22; line(x1, y, x2, y, { c }); line(x1, y - 7, x1, y + 7, { c }); line(x2, y - 7, x2, y + 7, { c });
+  if (str) T((x1 + x2) / 2, o.above ? y - 12 : y + s + 6, str, { s, a: 'middle', c: o.tc, m: o.m });
+}
+function rise(y1, y2, x, str, o = {}) {
+  const c = o.c || INK, s = o.s || 22; line(x, y1, x, y2, { c }); line(x - 7, y1, x + 7, y1, { c }); line(x - 7, y2, x + 7, y2, { c });
+  if (str) T(o.left ? x - 14 : x + 14, (y1 + y2) / 2 + s * .35, str, { s, a: o.left ? 'end' : 'start', c: o.tc, m: o.m });
+}
+
+function cell(x, y, w, h, v, o = {}) {
+  const r = role(o.role || 'plain');
+  box(x, y, w, h, { f: o.f || (o.pale ? WHITE : r.f), c: o.pale ? PALE : r.c, w: 1.8, d: o.d });
+  const str = typeof v === 'number' ? num(v, o.dp == null ? 2 : o.dp) : v == null ? '' : String(v);
+  let s = o.s || Math.min(24, h * .52);
+  while (str && s > 11 && width(str, s, { b: true, m: o.m }) > w - 6) s -= 1;
+  if (str) T(x + w / 2, y + h / 2 + s * .36, str, { s, a: 'middle', b: o.b !== false, m: o.m, c: o.pale ? PALE : o.c || r.t });
+  if (o.ring) ring(x, y, w, h);
+}
+function grid(x, y, rows, o = {}) {
+  const cw = o.cw || 52, ch = o.ch || 40, gap = o.gap == null ? 0 : o.gap, n = rows[0].length, m = rows.length;
+  const X = j => x + j * (cw + gap), Y = i => y + i * (ch + gap), w = n * cw + (n - 1) * gap, h = m * ch + (m - 1) * gap;
+  rows.forEach((r, i) => r.forEach((v, j) => cell(X(j), Y(i), cw, ch, v, { role: typeof o.role === 'function' ? o.role(i, j) : o.role, s: o.s, pale: typeof o.pale === 'function' ? o.pale(i, j) : o.pale, dp: o.dp, b: o.b, d: o.d, ...(o.lit && o.lit(i, j) ? { f: LIT, c: INK } : {}) })));
+  if (o.ring) rows.forEach((r, i) => r.forEach((v, j) => { if (o.ring(i, j)) ring(X(j) + 3, Y(i) + 3, cw - 6, ch - 6); }));
+  if (o.name) {
+    const s = o.ns || 26, k = { s, m: true, c: o.nc };
+    if (o.side === 'left') T(x - 14, y + h / 2 + s * .35, o.name, Object.assign(k, { a: 'end' }));
+    else if (o.side === 'right') T(x + w + 14, y + h / 2 + s * .35, o.name, k);
+    else if (o.side === 'bottom') T(x + w / 2, y + h + s + 4, o.name, Object.assign(k, { a: 'middle' }));
+    else T(x + w / 2, y - 12, o.name, Object.assign(k, { a: 'middle' }));
+  }
+  return { x, y, w, h, cx: j => X(j) + cw / 2, cy: i => Y(i) + ch / 2, right: x + w, bottom: y + h };
+}
+const row = (x, y, v, o = {}) => grid(x, y, [v], o);
+const col = (x, y, v, o = {}) => grid(x, y, v.map(q => [q]), o);
+function block(x, y, w, h, o = {}) {
+  const r = role(o.role); box(x, y, w, h, { role: o.role, d: o.d });
+  range(Math.max(0, (o.rows || 1) - 1)).forEach(i => line(x, y + (i + 1) * h / o.rows, x + w, y + (i + 1) * h / o.rows, { c: r.c, w: .6 }));
+  range(Math.max(0, (o.cols || 1) - 1)).forEach(j => line(x + (j + 1) * w / o.cols, y, x + (j + 1) * w / o.cols, y + h, { c: r.c, w: .6 }));
+  if (o.name) T(x + w / 2, o.under ? y + h + 28 : y - 12, o.name, { s: o.ns || 24, a: 'middle', m: !o.code, c: r.t });
+  if (o.across) span(x, x + w, y - (o.name && !o.under ? 48 : 18), o.across, { above: true, s: 18 });
+  if (o.down) { line(x - 16, y, x - 16, y + h); line(x - 22, y, x - 10, y); line(x - 22, y + h, x - 10, y + h); T(x - 26, y + h / 2, o.down, { s: 18, a: 'middle', turn: -90 }); }
+  return { x, y, w, h, right: x + w, bottom: y + h };
+}
+function table(x, y, heads, rows, o = {}) {
+  const n = heads.length, cw = Array.isArray(o.cw) ? o.cw : range(n).map(() => o.cw || 130), ch = o.ch || 42, X = j => x + cw.slice(0, j).reduce((a, b) => a + b, 0);
+  heads.forEach((h, j) => T(X(j) + cw[j] / 2, y + 24, h, { s: o.hs || 20, a: 'middle', m: o.m, c: o.roles ? role(o.roles[j]).t : INK }));
+  rows.forEach((r, i) => { if (o.upto != null && i >= o.upto) return; r.forEach((v, j) => cell(X(j), y + 36 + i * ch, cw[j], ch, v, { role: o.roles && o.roles[j], s: o.s || 22, dp: o.dp })); if (o.lit === i) ring(x + 4, y + 40 + i * ch, X(n) - x - 8, ch - 8); });
+  return { x, y, w: X(n) - x, h: 36 + rows.length * ch, cy: i => y + 36 + (i + .5) * ch, right: X(n) };
+}
+
+function method(o) {
+  const n = o.steps.length, h = o.h || 62, gap = o.gap == null ? 26 : o.gap, Y = i => o.y + (i - 1) * (h + gap), up = o.upto == null ? n : o.upto, back = o.back || 2;
+  o.steps.forEach((t, k) => {
+    const i = k + 1; if (i > up) return;
+    if (i > 1) arrow([[o.x + o.w / 2, Y(i) - gap + 1], [o.x + o.w / 2, Y(i) - 2]], { w: 2 });
+    const lit = Array.isArray(o.lit) ? o.lit.includes(i) : o.lit === i;
+    box(o.x, Y(i), o.w, h, { f: lit ? LIT : WHITE, r: 6, c: o.pale ? PALE : INK });
+    T(o.x + 16, Y(i) + h / 2 + 9, String(i), { s: 24, b: true, c: o.pale ? GREY : INK });
+    const m = Array.isArray(o.m) ? o.m[k] : o.m, s = m ? (o.s || 20) * 1.3 : o.s || 20, lines = layout(t, s, { w: o.w - 66, m }).length;
+    T(o.x + 48, Y(i) + h / 2 + s * .35 - (lines - 1) * s * .64, t, { s, w: o.w - 66, m });
+  });
+  if (o.loop && up === n) { const x = o.x + o.w, a = Y(n) + h / 2, b = Y(back) + h / 2; arrow([[x + 2, a], [x + 34, a], [x + 34, b], [x + 3, b]], { w: 2 }); }
+  return { x: o.x, right: o.x + o.w, cy: i => Y(i) + h / 2, top: i => Y(i), bottom: Y(n) + h };
+}
+
+function plot(o) {
+  const X = v => o.x + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, Y = v => o.y + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h, s = o.s || 18;
+  box(o.x, o.y, o.w, o.h, { f: o.f || '#fafbfc', c: 'none', w: 0 });
+  if (!o.bare) { line(o.x, o.y + o.h, o.x + o.w, o.y + o.h); line(o.x, o.y, o.x, o.y + o.h); }
+  (o.xt || []).forEach(v => { line(X(v), o.y + o.h, X(v), o.y + o.h + 6); T(X(v), o.y + o.h + 8 + s, o.xf ? o.xf(v) : num(v), { s, a: 'middle' }); });
+  (o.yt || []).forEach(v => { line(o.x - 6, Y(v), o.x, Y(v)); T(o.x - 11, Y(v) + s * .35, o.yf ? o.yf(v) : num(v), { s, a: 'end' }); });
+  if (o.xl) T(o.x + o.w / 2, o.y + o.h + 2 * s + 18, o.xl, { s: s + 1, a: 'middle' });
+  if (o.yl) T(o.x - 6, o.y - 14, o.yl, { s: s + 1 });
+  const P = {
+    x: X, y: Y,
+    curve(f, q = {}) { const p = typeof f === 'function' ? range(q.n || 161).map(i => { const v = o.xr[0] + i / ((q.n || 161) - 1) * (o.xr[1] - o.xr[0]); return [v, f(v)]; }).filter(v => v[1] >= o.yr[0] && v[1] <= o.yr[1]) : f; path(p.map(v => [X(v[0]), Y(v[1])]), { c: q.c || (q.role ? role(q.role).c : INK), w: q.w || 3, d: q.d }); },
+    dot(a, b, q = {}) { dot(X(a), Y(b), q); },
+    tri(a, b, a2, b2, q = {}) { hop(X(a), Y(b), X(a2), Y(b2), q); },
+    v(a, q = {}) { line(X(a), q.to == null ? o.y : Y(q.to), X(a), o.y + o.h, Object.assign({ d: '4 5', c: GREY, w: 1.5 }, q)); },
+    hz(b, q = {}) { line(o.x, Y(b), q.to == null ? o.x + o.w : X(q.to), Y(b), Object.assign({ d: '4 5', c: GREY, w: 1.5 }, q)); },
+  };
+  return P;
+}
+function hop(x1, y1, x2, y2, o = {}) {
+  const s = o.s || 20, down = y2 > y1;
+  path([[x1, y1], [x2, y1], [x2, y2]], { f: LIT, c: 'none', w: 0, z: true });
+  if (o.slant !== false) line(x1, y1, x2, y2, { w: 2, c: GREY });
+  if (Math.abs(x2 - x1) > 1) line(x1, y1, x2, y1, { w: 3.5 });
+  if (Math.abs(y2 - y1) > 1) line(x2, y1, x2, y2, { w: 3.5, c: HOT });
+  if (o.across) T((x1 + x2) / 2, down ? y1 - 12 : y1 + s + 8, o.across, { s, a: 'middle' });
+  if (o.change) T(x2 + (o.right === false ? -12 : 12), (y1 + y2) / 2 + s * .35, o.change, { s, a: o.right === false ? 'end' : 'start', c: '#b84300' });
+}
+
+function icon(name, x, y, h, o = {}) {
+  const d = ICONS[name]; if (!d) throw new Error('no icon ' + name);
+  const [bx, by, bw, bh] = d.box, k = h / bh;
+  const g = E('g', { class: 'icon', transform: `translate(${x},${y}) rotate(${o.turn || 0}) scale(${o.face === -1 ? -k : k},${k}) translate(${-(bx + bw / 2)},${-(by + bh)})`, opacity: o.op });
+  g.innerHTML = d.svg; return g;
+}
+const hopper = (x, y, h = 46, o = {}) => icon('grasshopper', x, y, h, o);                          // its feet at (x, y)
+const cross = (x, y, r = 11, o = {}) => { line(x - r, y - r, x + r, y + r, { w: 5, c: o.c || HOT }); line(x - r, y + r, x + r, y - r, { w: 5, c: o.c || HOT }); };
+
+const person = (x, y, h, o = {}) => { const c = o.c || GREY, r = h * .15; E('circle', { cx: x, cy: y - h + r, r, fill: c }); path(`M${x - h * .22},${y} V${y - h * .42} A${h * .22},${h * .22} 0 0 1 ${x + h * .22},${y - h * .42} V${y} Z`, { f: c, c: 'none', w: 0 }); };
+function die(x, y, a = 54, n = 5) {
+  box(x - a / 2, y - a / 2, a, a, { r: a * .18, w: 3 });
+  const d = a * .27, p = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [0, 0], [-1, 1], [1, -1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] }[n];
+  p.forEach(([i, j]) => E('circle', { cx: x + i * d, cy: y + j * d, r: a * .085, fill: INK }));
+}
+function code(x, y, w, text, o = {}) {
+  const lines = text.replace(/\n+$/, '').split('\n'), nums = o.nums !== false, left = nums ? 44 : 14, long = Math.max(...lines.map(l => l.length)), s = Math.min(o.s || 18, (w - left - 14) / (long * .602)), lh = s * 1.42, h = lines.length * lh + 20, first = o.first || 1;
+  const Y = i => y + 10 + (i - first) * lh, both = v => !v ? [] : Array.isArray(v[0]) ? v : [v], pairs = both(o.lit), dim = both(o.pale);
+  box(x, y, w, h, { f: '#f4f6f8', c: PALE, w: 1.5 });
+  pairs.forEach(([a, b]) => box(x + 2, Y(a), w - 4, (b - a + 1) * lh, { f: LIT, c: 'none', w: 0, r: 2 }));
+  lines.forEach((l, k) => {
+    if (o.upto != null && k >= o.upto) return;
+    const i = first + k, base = Y(i) + lh * .5 + s * .35;
+    if (nums) T(x + 32, base, String(i), { s: Math.max(15.5, s * .8), a: 'end', c: GREY });
+    if (!l.trim()) return;
+    const e = E('text', { class: 't', 'data-s': s, x: x + left, y: base, 'font-family': FONT.mono, 'font-size': s, 'xml:space': 'preserve', fill: dim.some(([a, b]) => i >= a && i <= b) ? PALE : INK }); e.style.whiteSpace = 'pre'; e.textContent = l;
+  });
+  return { x, y, w, h, s, cy: i => Y(i) + lh / 2, end: i => x + left + (lines[i - first] || '').length * s * .602, right: x + w, bottom: y + h };
+}
+
+const TYPED = {}, TRIED = {}, MOUSE = matchMedia('(hover: hover) and (pointer: fine)').matches;
+let FIELD = null, FIELDS = [];
+const typed = (id, value) => TYPED[id] == null ? value : TYPED[id], tried = id => TRIED[id] || [];
+function field(o) {
+  const v = typed(o.id, o.value), w = o.w || 150, h = 54, col = role(o.role || 'theta').t;
+  if (o.label) T(o.x, o.y - 12, o.label, { s: 22 });
+  if (o.unit) T(o.x + w + 12, o.y + h / 2 + 9, o.unit, { s: 26 });
+  box(o.x, o.y, w, h, { r: 4 });
+  if (STILL) { T(o.x + 14, o.y + h / 2 + 11, String(v), { s: 30, b: true, c: col }); return v; }
+  const e = document.createElement('input');
+  Object.assign(e, { className: 'field', type: 'text', inputMode: 'decimal', autocomplete: 'off', spellcheck: false, maxLength: 7, value: String(v) });
+  e.setAttribute('aria-label', o.label || o.id); e.style.cssText = `left:${o.x}px;top:${o.y}px;width:${w}px;height:${h}px;color:${col}`;
+  LAYER.host.appendChild(e); adopt(e, o, v); return v;
+}
+function adopt(e, o, v) {
+  const me = { o, e, was: String(v) }; e.onfocus = () => { FIELD = me; }; e.oninput = () => { FIELD = me; wrong(null); };
+  e.onkeydown = ev => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const untouched = e.value === me.was, k = ev.key; ev.stopPropagation();
+    if (k === 'Enter' || k === 'PageDown' || untouched && (k === 'ArrowRight' || k === ' ')) { ev.preventDefault(); next(); }
+    else if (k === 'PageUp' || untouched && k === 'ArrowLeft') { ev.preventDefault(); back(); }
+    else if (k === ' ') ev.preventDefault();
+    else if (k === 'Escape') { e.value = me.was; wrong(null); e.blur(); }
+  };
+  FIELDS.push(me); if (!FIELD || o.now) FIELD = me;
+  if (o.now && MOUSE) setTimeout(() => { if (e.isConnected) { e.focus({ preventScroll: true }); e.select(); } }, 0);
+}
+function wrong(str) {
+  const f = FIELD; if (f.hint) { f.hint.remove(); f.hint = null; }
+  if (!str) return;
+  const d = f.hint = document.createElement('div'); d.className = 'hint'; d.textContent = str; d.style.cssText = `left:${f.o.x}px;top:${f.o.y + 60}px`; LAYER.host.appendChild(d);
+}
+function take() {
+  let on = true;
+  for (const f of FIELDS) {
+    if (!f.e.isConnected || f.e.value === f.was) continue;
+    const o = f.o, str = f.e.value.trim().replace(',', '.').replace(/^\+/, ''), v = /^(\d+\.?\d*|\.\d+)$/.test(str) ? Number(str) : NaN;
+    if (!(o.min == null ? v > 0 : v >= o.min) || v > (o.max == null ? 1e6 : o.max)) { FIELD = f; wrong(o.hint || 'Type a positive number, such as 6.5.'); f.e.focus({ preventScroll: true }); f.e.select(); return false; }
+    const same = v === typed(o.id, o.value); TYPED[o.id] = v; if (!same) TRIED[o.id] = tried(o.id).concat(v);
+    if (!o.go && !same) on = false;
+  }
+  if (!on) redraw();
+  return on;
+}
+
+const part = (id, slides) => { const p = PAGE.parts.find(q => q.id === id); if (!p) throw new Error('no part ' + id); p.slides = (p.slides || []).concat(slides); };
+const SCREENS = [];
+function collect() {
+  let no = 0;
+  PAGE.parts.forEach((p, i) => {
+    if (PAGE.only && p.first) no = p.first - 1;
+    const add = (s, k) => SCREENS.push(Object.assign({ part: i, k, key: p.id + '.' + k }, s));
+    if (!p.bare) add({ kind: 'sep', title: p.name, clicks: 1, enter() { if (p.kind === 'live') startPython(); }, draw: () => separator(p, i) }, 0);
+    if (p.kind === 'live') liveScreens(p).forEach((s, k) => add(s, k + 1));
+    else (p.slides || []).forEach((s, k) => add(Object.assign({ kind: 'slide', no: ++no }, s), k + 1));
+    if (!p.aside) SCREENS.total = no;
+  });
+}
+function separator(p, i) {
+  if (p.group) T(40, 128, p.group, { s: 30, b: true, c: GREY });
+  T(40, 200, p.name, { s: 54, b: true, w: 700 });
+  T(40, 200 + 64 * layout(p.name, 54, { b: true, w: 700 }).length, p.what, { s: 26, w: 640, c: GREY });
+  if (p.aside) return;
+  let y = p.group ? 72 : 114;
+  PAGE.parts.forEach((q, k) => {
+    if (q.aside) return;
+    if (q.group && opens(k)) { y += k ? 84 : 56; T(780, y, q.group, { s: 24, b: true, c: q.group === p.group ? INK : GREY }); }
+    y += 56;
+    if (k === i) box(780, y - 34, 460, 48, { f: LIT, c: LIT, r: 6 });
+    T(800, y, q.name, { s: Math.min(24, 24 * 422 / width(q.name, 24, { b: true })), b: k === i, c: k === i ? INK : GREY });
+  });
+}
+const opens = k => k === 0 || PAGE.parts[k].group !== PAGE.parts[k - 1].group;
+const framesOf = (s, c) => s.play && s.play[c] ? s.play[c][0] : 1;
+let TIMER = null;
+const titleOf = s => typeof s.title === 'function' ? s.title() : s.title;
+function render(s, c, host, still, f) {
+  host.textContent = ''; STILL = still; SCREEN = s; s.click = c; FIELD = null; FIELDS = [];
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 1280 720'); svg.setAttribute('width', 1280); svg.setAttribute('height', 720); host.appendChild(svg);
+  LAYER = { svg, host }; G = svg;
+  if (s.kind !== 'sep') T(40, 52, titleOf(s), { s: 34, b: true });
+  try { s.draw(c, s, f || framesOf(s, c)); if (off(s)) chip(1240, 18, off(s).back, addressOf(...home(s)), { a: 'end', back: true, s: 20 }); } catch (e) { T(40, 400, 'ERROR ' + e.message, { s: 26, c: '#cc0000', w: 1200 }); console.error(`${s.key} click ${c}: ${e.stack || e.message}`); }
+}
+
+let NOW = 0, CLICK = 1, DRAWN = false, HOME = null;
+const $ = id => document.getElementById(id);
+const off = s => PAGE.parts[s.part].aside;
+const home = s => { if (HOME) return HOME; const a = off(s), q = SCREENS.filter(t => PAGE.parts[t.part].id === a.of && (!a.slide || t.k === a.slide)).pop(); return [SCREENS.indexOf(q), q.clicks]; };
+const beyond = d => { const s = SCREENS[NOW], t = SCREENS[NOW + d]; return t && (off(t) ? t.part === s.part && !off(t).alone : !off(s)) ? NOW + d : -1; };
+const nameOf = s => s.kind === 'sep' ? PAGE.parts[s.part].name : `${s.no || s.k}  ${titleOf(s)}`;
+const goesOn = () => { const s = SCREENS[NOW]; return CLICK === s.clicks && beyond(1) < 0 && off(s) ? 'Return' : s.next ? s.next(CLICK) : 'Next'; };
+const addressOf = (i, c) => { const s = SCREENS[i]; return '#' + (s.kind === 'slide' ? s.no + '.' + c : s.kind === 'live' ? `${PAGE.parts[s.part].id}.${s.k}.${c}` : PAGE.parts[s.part].id); };
+const address = () => addressOf(NOW, CLICK);
+function redraw() {
+  clearTimeout(TIMER);
+  const s = SCREENS[NOW]; render(s, CLICK, $('stage'), false); DRAWN = true;
+  const last = CLICK === s.clicks && beyond(1) < 0, p = PAGE.parts[s.part], n = p.kind === 'live' ? `step ${s.k} of ${p.steps.length}` : off(s) ? titleOf(s) : `slide ${s.no} of ${SCREENS.total}`;
+  $('pos').textContent = s.kind === 'sep' ? p.name : `${n}${s.clicks > 1 ? `, click ${CLICK} of ${s.clicks}` : ''}`;
+  SCREENS.forEach((q, k) => { if (typeof q.title === 'function') $('jump').options[k].textContent = nameOf(q); });
+  $('jump').value = NOW; $('back').disabled = NOW === 0 && CLICK === 1;
+  $('next').textContent = goesOn(); $('next').disabled = last && !off(s);
+  document.querySelectorAll('#parts button').forEach((b, i) => b.classList.toggle('on', off(s) ? PAGE.parts[i].id === off(s).of : i === s.part));
+  if (location.hash !== address()) history.replaceState(null, '', address());
+}
+function go(i, c) { const k = clamp(i, 0, SCREENS.length - 1), t = SCREENS[k]; if (DRAWN && off(t) && !off(SCREENS[NOW])) HOME = [NOW, CLICK]; NOW = k; CLICK = clamp(c === 'last' ? t.clicks : c || 1, 1, t.clicks); if (t.enter) t.enter(); redraw(); }
+function next() { if (!take()) return; const s = SCREENS[NOW]; if (s.onnext && s.onnext(CLICK)) return; if (CLICK < s.clicks) { CLICK++; redraw(); } else if (beyond(1) >= 0) go(NOW + 1, 1); else { if (off(s)) go(...home(s)); return; } play(); }
+function play() {
+  const s = SCREENS[NOW], n = framesOf(s, CLICK), t0 = performance.now(); let f = 0; if (n < 2) return;
+  const tick = () => { render(s, CLICK, $('stage'), false, ++f); if (f < n) TIMER = setTimeout(tick, t0 + f * s.play[CLICK][1] - performance.now()); }; tick();
+}
+function back() { const s = SCREENS[NOW]; if (CLICK > 1) { CLICK--; redraw(); } else if (beyond(-1) >= 0) go(NOW - 1, 'last'); else if (off(s)) go(...home(s)); }
+function open(h) {
+  const q = decodeURIComponent(h.replace(/^#/, '')), m = /^(\d+)(?:\.(\d+))?$/.exec(q);
+  if (m) { const i = SCREENS.findIndex(s => s.no === +m[1]); if (i >= 0) return go(i, +m[2] || 1); }
+  const w = q.split('.'), p = PAGE.parts.findIndex(x => x.id === w[0]);
+  if (p >= 0) { const i = SCREENS.findIndex(s => s.part === p && s.k === (+w[1] || (PAGE.parts[p].bare ? 1 : 0))); if (i >= 0) return go(i, +w[2] || 1); }
+  go(0, 1);
+}
+function fit() {
+  const bar = $('bar'), parts = $('parts'); parts.style.display = ''; if (bar.scrollWidth > bar.clientWidth) parts.style.display = 'none';
+  const b = $('room').getBoundingClientRect(), k = Math.min(b.width / 1280, b.height / 720), s = $('stage'); s.style.transform = `translate(${(b.width - 1280 * k) / 2}px, ${(b.height - 720 * k) / 2}px) scale(${k})`;
+}
+const shown = n => n > 12 ? [...range(10), n - 1] : range(n);
+function sheet(q, tile) {
+  const m = /^([^.]+)(?:\.(\d+)(?:-(\d+))?)?$/.exec(q), i = PAGE.parts.findIndex(p => p.id === m[1]), a = m[2] ? +m[2] : 0, b = m[3] ? +m[3] : m[2] ? a : 1e9;
+  document.body.className = 'sheet'; document.body.textContent = '';
+  if (i < 0) { document.body.textContent = 'no part ' + m[1]; return; }
+  SCREENS.filter(s => s.part === i && s.k >= a && s.k <= b).forEach(s => range(s.clicks).forEach(k => shown(framesOf(s, k + 1)).forEach(g => {
+    const f0 = g + 1 < framesOf(s, k + 1) ? g + 1 : 0, name = `${s.no || s.k}.${k + 1}` + (f0 ? ' frame ' + f0 : ''), d = document.createElement('div'), l = document.createElement('b'), f = document.createElement('div'), h = document.createElement('div');
+    d.className = 'tile'; f.style.width = tile + 'px'; f.style.height = tile * .5625 + 'px'; h.className = 'host'; h.style.transform = `scale(${tile / 1280})`; h.dataset.at = name;
+    l.textContent = name; f.appendChild(h); d.append(l, f); document.body.appendChild(d); render(s, k + 1, h, true, f0);
+  })));
+  document.body.dataset.ready = 1;
+}
+window.addEventListener('DOMContentLoaded', () => {
+  collect();
+  const q = new URLSearchParams(location.search);
+  if (q.has('sheet')) { sheet(q.get('sheet'), +q.get('w') || 480); return; }
+  PAGE.parts.forEach((p, i) => {
+    const b = document.createElement('button'); b.textContent = p.short || p.name; b.onclick = () => go(SCREENS.findIndex(s => s.part === i), 1); if (i && opens(i)) b.className = 'opens'; if (!p.aside) $('parts').appendChild(b);
+    const o = document.createElement('optgroup'); o.label = (p.group ? p.group + ': ' : '') + p.name;
+    SCREENS.forEach((s, k) => { if (s.part === i) { const e = document.createElement('option'); e.value = k; e.textContent = nameOf(s); o.appendChild(e); } });
+    $('jump').appendChild(o);
+  });
+  $('jump').onchange = e => { go(+e.target.value, 1); e.target.blur(); };
+  $('next').onclick = next; $('back').onclick = back;
+  $('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); };
+  $('stage').addEventListener('click', e => { if (e.target.closest('input, textarea, button, a') || SCREENS[NOW].kind === 'live' || String(getSelection())) return; next(); });
+  window.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('textarea, select, input') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.target.tagName === 'BUTTON' && e.key !== 'ArrowRight' && e.key !== 'PageDown') return; e.preventDefault(); next(); }
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); back(); }
+  });
+  window.addEventListener('resize', fit); window.addEventListener('hashchange', () => { if (location.hash !== address()) open(location.hash); });
+  new ResizeObserver(fit).observe($('room'));
+  fit(); open(location.hash);
+});
+
+const MONO = str => '`' + str + '`';
+function task(str, o = {}) {
+  const s = o.s || 21, w = o.w || 1200, x = o.x || 40, y = o.y || 72, lines = layout(str, s, { w: w - 28 }).length, h = lines * s * 1.28 + 14;
+  box(x, y, w, h, { r: 4, w: 1.5 }); T(x + 14, y + 7 + s * .95, str, { s, w: w - 28 });
+  return y + h;
+}
+function vari(x, y, name, value, o = {}) {
+  const w = o.w || 150, h = o.h || 92, r = role(o.empty ? 'plain' : o.role), pale = o.empty || o.pale, text = v => typeof v === 'number' ? num(v, o.dp == null ? 4 : o.dp) : String(v);
+  box(x, y, w, h, { f: o.empty ? WHITE : r.f, c: pale ? PALE : r.c, d: o.empty ? '7 6' : undefined, r: 6 });
+  if (name[0] === '@') F(x + 10, y + 25, name, { s: 26, c: pale ? PALE : o.nc }); else T(x + 10, y + 23, MONO(name), { s: o.ns || 21, c: pale ? PALE : INK });
+  if (o.old != null) { const q = T(x + w - 10, y + 24, text(o.old), { s: 20, a: 'end', c: GREY }); line(q.x - 3, y + 17, q.x + q.w + 3, y + 17, { w: 2.5, c: HOT }); }
+  const str = o.empty || value == null ? '' : text(value);
+  let s = o.s || 34; while (str && s > 14 && width(str, s, { b: true }) > w - 16) s -= 1;
+  if (str) T(x + w / 2, y + 24 + (h - 24) / 2 + s * (o.sub ? .2 : .34), str, { s, b: true, a: 'middle', c: o.pale ? PALE : r.t });
+  if (o.sub) T(x + w / 2, y + h - 9, o.sub, { s: 17, a: 'middle', c: pale ? PALE : r.t });
+  if (o.note) T(x + w / 2, y + h + 22, o.note, { s: 18, a: 'middle', c: pale ? PALE : GREY });
+  if (o.ring) ring(x, y, w, h);
+  return { x, y, w, h, l: x, r: x + w, t: y, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+function wire(a, b, o = {}) {
+  const p = (q, side, k = .5) => side === 'r' ? [q.r, q.t + k * q.h] : side === 'l' ? [q.l, q.t + k * q.h] : side === 't' ? [q.l + k * q.w, q.t] : [q.l + k * q.w, q.b];
+  const from = p(a, o.from || 'r', o.k), to = p(b, o.to || 'l', o.k2), g = (q, side, d) => side === 'r' ? [q[0] + d, q[1]] : side === 'l' ? [q[0] - d, q[1]] : side === 't' ? [q[0], q[1] - d] : [q[0], q[1] + d];
+  arrow([g(from, o.from || 'r', 4), ...(o.via || []), g(to, o.to || 'l', 4)], { w: 2.5, c: o.c, d: o.d });
+}
+function output(x, y, w, lines, o = {}) {
+  const s = o.s || 20, lh = s * 1.4, h = Math.max(o.rows || 1, lines.length) * lh + 14, bad = o.bad;
+  if (o.name !== '') T(x, y - 10, o.name || 'the program prints', { s: 18, c: GREY });
+  line(x, y, x, y + h, { w: 5, c: bad ? '#cc0000' : ROLES.yhat.c });
+  lines.forEach((l, i) => T(x + 14, y + 7 + i * lh + s * 1.02, MONO(l), { s: s / .9, c: bad ? '#a00000' : INK }));
+  return { x, y, w, h, bottom: y + h, right: x + w };
+}
+function vote(x, y, w, options, o = {}) {
+  const h = o.h || 50, gap = 12, X = i => x + (o.across ? i * (w + 16) : 0), Y = i => y + (o.across ? 0 : i * (h + gap));
+  options.forEach((t, i) => {
+    const on = o.show && i === o.right, off = o.show && !on, s = o.s || 22;
+    box(X(i), Y(i), w, h, { f: on ? LIT : WHITE, r: 6, c: off ? PALE : INK, w: on ? 4 : 2 });
+    T(X(i) + 16, Y(i) + h / 2 + s * .36, 'ABCD'[i], { s, b: true, c: off ? PALE : INK }); T(X(i) + 48, Y(i) + h / 2 + s * .36, t, { s, c: off ? PALE : INK });
+  });
+  return { x, y, cx: i => X(i) + w / 2, cy: i => Y(i) + h / 2, bottom: Y(o.across ? 0 : options.length - 1) + h, right: X(o.across ? options.length - 1 : 0) + w };
+}
+function again(c, from, to, o = {}) { const x = c.right + 3, d = o.d || 30; arrow([[x, c.cy(from)], [x + d, c.cy(from)], [x + d, c.cy(to)], [x + 2, c.cy(to)]], { w: o.w || 3, c: o.c || HOT }); }
+function quote(x, y, w, words, source, o = {}) {
+  const s = o.s || 28, b = T(x + 24, y + s, words, { s, w: w - 24, lh: 1.34 }), end = b.y + b.h + 4;
+  line(x, y + 4, x, end, { w: 5, c: PALE }); const e = T(x + 24, end + 26, source, { s: 18, c: GREY, w: w - 24 });
+  return { x, y, w, bottom: e.y + e.h };
+}
+
+Object.assign(SYMBOLS, { E: ['E', 'data'], V: ['V', 'data'], Q: ['Q', 'test'], K: ['K', 'valid'], S: ['S', null], O: ['O', 'yhat'], P: ['P', null] });
+const NONE = '#a3abb3', TIMES = '\u00a0\u00d7\u00a0';
+function words(x, y, list, o = {}) {
+  const s = o.s || 30, h = o.h || Math.round(s * 1.65), has = (k, i) => !!(o[k] && o[k].includes(i)), boxed = i => !o.bare || has('boxed', i), pad = i => boxed(i) || has('room', i) ? s * .5 : 0, gap = o.gap == null ? (o.bare ? s * .3 : 16) : o.gap;
+  const bold = i => o.bold === true || has('bold', i), ws = list.map((w, i) => width(w, s, { b: bold(i) }) + 2 * pad(i)), all = ws.reduce((a, b) => a + b, 0) + gap * (list.length - 1);
+  let px = o.a === 'middle' ? x - all / 2 : x;
+  return list.map((w, i) => {
+    const q = { x: px, y, w: ws[i], h, cx: px + ws[i] / 2, r: px + ws[i], b: y + h }, dim = has('pale', i);
+    if (boxed(i)) box(px, y, ws[i], h, { f: has('lit', i) ? LIT : WHITE, c: dim ? PALE : INK, r: 8 });
+    T(q.cx, y + h / 2 + s * .35, w, { s, a: 'middle', b: bold(i), c: dim ? PALE : INK }); px += ws[i] + gap; return q;
+  });
+}
+function hook(a, b, o = {}) {
+  const up = o.below ? 1 : -1, x1 = a.cx + (o.from || 0), x2 = b.cx + (o.to || 0), y1 = o.below ? a.b + 5 : a.y - 5, y2 = o.below ? b.b + 6 : b.y - 6, h = o.h || 40 + Math.abs(x2 - x1) * .2, c = o.c || HOT, w = o.w || 3.5;
+  const p1 = [x1 + (x2 - x1) * .1, y1 + up * h], p2 = [x2 - (x2 - x1) * .1, y2 + up * h], t = Math.atan2(y2 - p2[1], x2 - p2[0]), H = 6 + 3 * w, e = [x2 - H * .8 * Math.cos(t), y2 - H * .8 * Math.sin(t)];
+  path(`M${x1},${y1} C${p1} ${p2} ${e}`, { c, w, d: o.d });
+  E('path', { d: `M${x2},${y2} L${x2 - H * Math.cos(t - .42)},${y2 - H * Math.sin(t - .42)} L${x2 - H * Math.cos(t + .42)},${y2 - H * Math.sin(t + .42)} Z`, fill: c });
+  return [(x1 + x2) / 2, (y1 + y2) / 2 + up * h * .75];
+}
+function mat(x, y, M, o = {}) {
+  const cw = o.cw || 56, ch = o.ch || 46, s = o.s || 24, m = M.length, n = M[0].length, rs = o.rs || 21, cs = o.cs || 18, hot = o.hot || [], w = n * cw, h = m * ch, cx = j => x + (j + .5) * cw, cy = i => y + (i + .5) * ch;
+  M.forEach((q, i) => q.forEach((v, j) => { const on = !o.on || o.on(i, j), none = v === 0; cell(x + j * cw, y + i * ch, cw, ch, on ? v : '', { role: o.role || 'calc', s, f: on && !none ? undefined : WHITE, c: none ? NONE : undefined, d: on ? undefined : '6 5' }); }));
+  (o.rows || []).forEach((t, i) => T(x - 14, cy(i) + rs * .36, t, { s: rs, a: 'end', b: hot.includes(i) }));
+  (o.after || []).forEach((t, i) => { if (t) T(x + w + 14, cy(i) + rs * .36, t, { s: rs, b: hot.includes(i) }); });
+  (o.cols || []).forEach((t, j) => T(cx(j), y - 10, t, { s: cs, a: 'middle', c: GREY }));
+  if (o.name) F(x + w / 2, y + h + 36, o.name, { s: o.ns || 32, a: 'middle' });
+  hot.forEach(i => ring(x + 3, y + i * ch + 3, w - 6, ch - 6)); (o.hotCols || []).forEach(j => ring(x + j * cw + 3, y + 3, cw - 6, h - 6));
+  return { x, y, w, h, right: x + w, bottom: y + h, cx, cy };
+}
+function slab(x, y, w, h, o = {}) {
+  const r = role(o.role), n = o.rows || o.cols || 1; box(x, y, w, h, { role: o.role, r: 2 });
+  (o.mark || []).forEach(i => o.cols ? box(x + i * w / n, y, w / n, h, { f: LIT, c: r.c, w: 1.5, r: 0 }) : box(x, y + i * h / n, w, h / n, { f: LIT, c: r.c, w: 1.5, r: 0 }));
+  range(n - 1).forEach(i => o.cols ? line(x + (i + 1) * w / n, y, x + (i + 1) * w / n, y + h, { c: r.c, w: .8 }) : line(x, y + (i + 1) * h / n, x + w, y + (i + 1) * h / n, { c: r.c, w: .8 }));
+  const s = o.s || 38, cx = x + w / 2, cy = y + h / 2, ly = o.rows > 2 ? y + 1.5 * h / n : cy;
+  if (o.name) { if (o.turn) F(cx + s * .32, cy, o.name, { s, a: 'middle', turn: -90 }); else F(cx, ly + s * .33, o.name, { s, a: 'middle' }); }
+  if (o.hot) ring(x, y, w, h);
+  return { x, y, w, h, r: x + w, b: y + h, cx, cy, ry: i => y + (i + .5) * h / n, cxOf: i => x + (i + .5) * w / n };
+}
+
+
+{
+const KAT = 2, WUG = N.questions;
+function unit(x, y, w, h, name, chips = [], o = {}) {
+  const c = o.dim ? PALE : INK, s = o.s || 24, cw = o.cw || 44, ch = 30, g = 8, n = chips.length, rows = name.split('\n').length, tall = rows * s * 1.22 + (n ? ch + 8 : 0), top = y + (h - tall) / 2, x0 = x + w / 2 - (n * cw + (n - 1) * g) / 2;
+  box(x, y, w, h, { r: 8, w: 2.5, c, f: o.lit ? '#fff6d6' : WHITE }); T(x + w / 2, top + s * .92, name, { s, b: true, a: 'middle', c, lh: 1.22 });
+  chips.forEach((t, i) => { const q = x0 + i * (cw + g), v = top + rows * s * 1.22 + 6; box(q, v, cw, ch, { role: 'theta', w: 1.5 }); F(q + cw / 2, v + 22, t, { s: 19, a: 'middle' }); });
+  return { x, y, w, h, r: x + w, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+const plus = (x, y, r = 16) => { E('circle', { cx: x, cy: y, r, fill: WHITE, stroke: INK, 'stroke-width': 2.5 }); T(x, y + r * .62, '+', { s: r * 1.75, b: true, a: 'middle' }); };
+function lamp(x, y, w, h, v, s) {
+  box(x, y, w, h, { f: '#f4f6f8', c: GREY, w: 1.5 }); if (v == null) return;
+  E('circle', { cx: x + w / 2, cy: y + h / 2, r: Math.min(w, h) * .38, fill: v ? LIT : '#d9dee2', stroke: v ? INK : GREY, 'stroke-width': 2 }); T(x + w / 2, y + h / 2 + s * .36, String(v), { s, b: true, a: 'middle', c: v ? INK : GREY });
+}
+const ATT = ['@W_Q', '@W_K', '@W_V'];
+
+part('refresher', [
+  { title: 'Attention', clicks: 3, draw(c) {
+    const e = slab(190, 210, 130, 248, { role: 'data', name: '@E', rows: 4, mark: c === 3 ? [KAT] : [] }); N.sentence.forEach((w, i) => T(176, e.ry(i) + 9, w, { s: 24, a: 'end', b: c === 3 && i === KAT }));
+    const a = unit(500, 264, 240, 140, 'attention', ATT, { cw: 54 }); arrow([[e.r + 6, e.cy], [a.x - 6, e.cy]], { w: 3.5 }); arrow([[a.r + 6, e.cy], [914, e.cy]], { w: 3.5 });
+    const o = slab(920, 210, 130, 248, { role: 'yhat', name: '@O', rows: 4, mark: c === 3 ? [KAT] : [] });
+    if (c > 2) { N.after.forEach((w, i) => T(1064, o.ry(i) + 9, w, { s: 24, b: i === KAT })); icon('cat_boots', 1150, 590, 100); }
+    if (c === 1) note(120, 540, 400, 'A sentence goes in, a row of numbers for each word.', { s: 24, to: [255, 462] });
+    if (c === 2) note(430, 500, 400, 'Every word looks for the words that fit it and takes in their rows. The amber matrices are learned.', { s: 24, to: [620, 410] });
+    if (c === 3) note(700, 530, 360, 'A new row for each word comes out. **kat** has become the cat in boots.', { s: 24, to: [985, 462] });
+  } },
+]);
+
+}
+{
+const KAT = 2, WUG = N.questions;
+function unit(x, y, w, h, name, chips = [], o = {}) {
+  const c = o.dim ? PALE : INK, s = o.s || 24, cw = o.cw || 44, ch = 30, g = 8, n = chips.length, rows = name.split('\n').length, tall = rows * s * 1.22 + (n ? ch + 8 : 0), top = y + (h - tall) / 2, x0 = x + w / 2 - (n * cw + (n - 1) * g) / 2;
+  box(x, y, w, h, { r: 8, w: 2.5, c, f: o.lit ? '#fff6d6' : WHITE }); T(x + w / 2, top + s * .92, name, { s, b: true, a: 'middle', c, lh: 1.22 });
+  chips.forEach((t, i) => { const q = x0 + i * (cw + g), v = top + rows * s * 1.22 + 6; box(q, v, cw, ch, { role: 'theta', w: 1.5 }); F(q + cw / 2, v + 22, t, { s: 19, a: 'middle' }); });
+  return { x, y, w, h, r: x + w, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+const plus = (x, y, r = 16) => { E('circle', { cx: x, cy: y, r, fill: WHITE, stroke: INK, 'stroke-width': 2.5 }); T(x, y + r * .62, '+', { s: r * 1.75, b: true, a: 'middle' }); };
+function lamp(x, y, w, h, v, s) {
+  box(x, y, w, h, { f: '#f4f6f8', c: GREY, w: 1.5 }); if (v == null) return;
+  E('circle', { cx: x + w / 2, cy: y + h / 2, r: Math.min(w, h) * .38, fill: v ? LIT : '#d9dee2', stroke: v ? INK : GREY, 'stroke-width': 2 }); T(x + w / 2, y + h / 2 + s * .36, String(v), { s, b: true, a: 'middle', c: v ? INK : GREY });
+}
+const ATT = ['@W_Q', '@W_K', '@W_V'];
+
+const TEXT = ['Every', 'morning', 'she', 'drinks', 'a', 'cup', 'of'], NEXT = ['coffee', 'before', 'breakfast.'];
+part('writing', [
+  { title: 'Which word comes next?', clicks: 3, draw(c) {
+    box(120, 100, 1040, 86, { r: 10 }); const w = words(150, 118, TEXT, { s: 36, bare: true, h: 50 }), q = w[6]; if (c === 1) box(q.r + 18, 116, 190, 54, { d: '8 7', r: 8, c: GREY }); else words(q.r + 18, 116, ['coffee'], { s: 36, h: 54, lit: [0] });
+    vote(120, 222, 336, ['coffee', 'river', 'slowly'], { across: true, right: 0, show: c > 1, s: 26, h: 56 });
+    if (c === 2) note(560, 330, 500, '**river** does not fit the meaning, **slowly** not the grammar. You took both from the words before.', { s: 24, to: [820, 284] });
+    if (c > 2) {
+      Object.entries(N.invented).forEach(([k, v], i) => { const y = 346 + i * 56; T(250, y + 28, k, { s: 25, a: 'end' }); box(264, y, Math.max(3, v * 6.4), 40, { role: 'yhat', r: 2 }); T(264 + Math.max(3, v * 6.4) + 12, y + 28, v + '%', { s: 25, b: true }); });
+      T(264, 646, 'invented numbers', { s: 18, c: GREY }); note(800, 420, 420, 'A **text model** gives every word of its dictionary a share: how well does it fit as the next word?', { s: 24, to: [742, 368] });
+    }
+  } },
+
+  { title: 'Word by word', clicks: 4, draw(c) {
+    const Y = i => 150 + i * 165; let from = null;
+    range(Math.min(c, 3)).forEach(i => {
+      const list = TEXT.concat(NEXT.slice(0, i)), w = words(50, Y(i) - 20, list, { s: 23, bare: true, h: 40, boxed: i ? [6 + i] : [], lit: [6 + i] }), end = w[w.length - 1];
+      const m = unit(790, Y(i) - 36, 180, 72, 'text model'); arrow([[end.r + 12, Y(i)], [m.x - 6, Y(i)]]); arrow([[m.r + 4, Y(i)], [1040, Y(i)]]); const t = words(1046, Y(i) - 24, [NEXT[i]], { s: 26, h: 48, lit: [0] })[0];
+      if (from) arrow([[from.cx, from.b + 6], [from.cx, Y(i) - 66], [end.cx, Y(i) - 66], [end.cx, end.y - 5]], { c: HOT, w: 3 }); from = t;
+    });
+    if (c === 1) note(700, 250, 440, 'The model reads the text and writes one word.', { s: 24, to: [880, Y(0) + 40] });
+    if (c === 2) note(700, 415, 440, 'The word goes to the end of the text. The model reads all of it again and writes the next word.', { s: 24, to: [880, Y(1) + 40] });
+    if (c === 4) note(300, 590, 680, 'This is how a chatbot writes: one word after the other, and for each one it reads the whole text.', { s: 24, to: [880, Y(2) + 40] });
+  } },
+]);
+
+}
+{
+const KAT = 2, WUG = N.questions;
+function unit(x, y, w, h, name, chips = [], o = {}) {
+  const c = o.dim ? PALE : INK, s = o.s || 24, cw = o.cw || 44, ch = 30, g = 8, n = chips.length, rows = name.split('\n').length, tall = rows * s * 1.22 + (n ? ch + 8 : 0), top = y + (h - tall) / 2, x0 = x + w / 2 - (n * cw + (n - 1) * g) / 2;
+  box(x, y, w, h, { r: 8, w: 2.5, c, f: o.lit ? '#fff6d6' : WHITE }); T(x + w / 2, top + s * .92, name, { s, b: true, a: 'middle', c, lh: 1.22 });
+  chips.forEach((t, i) => { const q = x0 + i * (cw + g), v = top + rows * s * 1.22 + 6; box(q, v, cw, ch, { role: 'theta', w: 1.5 }); F(q + cw / 2, v + 22, t, { s: 19, a: 'middle' }); });
+  return { x, y, w, h, r: x + w, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+const plus = (x, y, r = 16) => { E('circle', { cx: x, cy: y, r, fill: WHITE, stroke: INK, 'stroke-width': 2.5 }); T(x, y + r * .62, '+', { s: r * 1.75, b: true, a: 'middle' }); };
+function lamp(x, y, w, h, v, s) {
+  box(x, y, w, h, { f: '#f4f6f8', c: GREY, w: 1.5 }); if (v == null) return;
+  E('circle', { cx: x + w / 2, cy: y + h / 2, r: Math.min(w, h) * .38, fill: v ? LIT : '#d9dee2', stroke: v ? INK : GREY, 'stroke-width': 2 }); T(x + w / 2, y + h / 2 + s * .36, String(v), { s, b: true, a: 'middle', c: v ? INK : GREY });
+}
+const ATT = ['@W_Q', '@W_K', '@W_V'];
+
+const TURN = N.questions.map((_, i) => N.D.map(q => q[i])), WIN = N.dictionary.indexOf('pussinbootz');
+part('writer', [
+  { title: 'A first writer', clicks: 5, draw(c) {
+    const w = words(60, 100, c > 4 ? ['bootet', 'kat', 'pussinbootz'] : ['bootet', 'kat'], { s: 27, gap: 12, bold: true, lit: c > 4 ? [2] : [] }); if (c < 5) { box(w[1].r + 12, 100, 60, 45, { d: '7 6', c: GREY, r: 8 }); T(w[1].r + 42, 132, '?', { s: 27, a: 'middle', c: GREY }); } else icon('cat_boots', w[2].r + 52, 160, 74);
+    const a = unit(60, 190, 230, 100, 'attention', ATT); arrow([[110, 150], [110, 184]]); arrow([[110, 294], [110, 484]]);
+    const cw = 50, ch = 48, y = 512, r = mat(60, y, [N.last], { role: 'yhat', cw, ch, cols: WUG, cs: 16 }), x = 506, dw = 64; T(60, y + ch + 28, 'new row of **kat**', { s: 21 });
+    if (c > 1) { const d = mat(x, 226, TURN, { role: 'data', cw: dw, ch: 36, s: 20, rows: WUG, rs: 18 }); N.dictionary.forEach((t, j) => T(d.cx(j) + 4, 216, t, { s: 19, turn: -45, b: c > 4 && j === WIN })); }
+    const line1 = (yy, v, name, o) => { T(x - 12, yy + 31, name, { s: 20, a: 'end' }); return mat(x, yy, [v], Object.assign({ cw: dw, ch, s: 24 }, o)); };
+    if (c > 2) line1(y, N.scores, 'scores', { role: 'calc' }); if (c > 3) { const s = line1(y + 68, N.percent.map(v => v + '%'), 'shares', { role: 'calc' }); if (c > 4) ring(x + WIN * dw + 3, s.y + 3, dw - 6, ch - 6); }
+    const wx = x + (WIN + .5) * dw;
+    if (c === 1) note(150, 318, 270, '**kat** has taken in bootet: legs and boots. The last row now holds the whole text.', { s: 22, to: [235, y - 24] });
+    if (c === 2) note(150, 318, 270, 'The dictionary, on its side: a column for each of the eleven words of Wuggish.', { s: 22, to: [501, 370] });
+    if (c === 3) note(560, 598, 680, 'Row times column. **pussinbootz** fits twice: legs and boots.', { s: 22, to: [wx, y + ch + 5] });
+    if (c === 4) note(560, 654, 640, 'The softmax turns the scores into shares, rounded here.', { s: 22, to: [wx, y + 68 + ch + 4] });
+    if (c === 5) note(500, 656, 700, 'The word with the largest share is written. Our first writer works.', { s: 22, to: [wx, y + 68 + ch + 8] });
+  } },
+]);
+
+}
+{
+const KAT = 2, WUG = N.questions;
+function unit(x, y, w, h, name, chips = [], o = {}) {
+  const c = o.dim ? PALE : INK, s = o.s || 24, cw = o.cw || 44, ch = 30, g = 8, n = chips.length, rows = name.split('\n').length, tall = rows * s * 1.22 + (n ? ch + 8 : 0), top = y + (h - tall) / 2, x0 = x + w / 2 - (n * cw + (n - 1) * g) / 2;
+  box(x, y, w, h, { r: 8, w: 2.5, c, f: o.lit ? '#fff6d6' : WHITE }); T(x + w / 2, top + s * .92, name, { s, b: true, a: 'middle', c, lh: 1.22 });
+  chips.forEach((t, i) => { const q = x0 + i * (cw + g), v = top + rows * s * 1.22 + 6; box(q, v, cw, ch, { role: 'theta', w: 1.5 }); F(q + cw / 2, v + 22, t, { s: 19, a: 'middle' }); });
+  return { x, y, w, h, r: x + w, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+const plus = (x, y, r = 16) => { E('circle', { cx: x, cy: y, r, fill: WHITE, stroke: INK, 'stroke-width': 2.5 }); T(x, y + r * .62, '+', { s: r * 1.75, b: true, a: 'middle' }); };
+function lamp(x, y, w, h, v, s) {
+  box(x, y, w, h, { f: '#f4f6f8', c: GREY, w: 1.5 }); if (v == null) return;
+  E('circle', { cx: x + w / 2, cy: y + h / 2, r: Math.min(w, h) * .38, fill: v ? LIT : '#d9dee2', stroke: v ? INK : GREY, 'stroke-width': 2 }); T(x + w / 2, y + h / 2 + s * .36, String(v), { s, b: true, a: 'middle', c: v ? INK : GREY });
+}
+const ATT = ['@W_Q', '@W_K', '@W_V'];
+
+const GREEN = '#2b7a3b', BLUE = '#1f5fc0';
+part('order', [
+  { title: 'Who chased whom?', clicks: 3, draw(c) {
+    [[40, N.one, 'duck_runs', 'cat_runs'], [680, N.two, 'cat_runs', 'duck_runs']].forEach(([x, s, a, b]) => {
+      const w = words(x + 280, 200, s, { s: 30, a: 'middle', bare: true, boxed: c > 1 ? [1, 2, 4] : [], room: [1, 2, 4], lit: [2] });
+      if (c > 1) { hook(w[2], w[1], { h: 56, from: -10 }); hook(w[2], w[4], { h: 56, from: 10 }); }
+      icon(a, x + 170, 420, 130); icon(b, x + 400, 420, 130);
+      if (c > 1) { mat(x + 116, 500, [N.chased], { role: 'yhat', cw: 90, ch: 58, s: 28, cols: N.is, cs: 19 }); T(x + 296, 592, 'new row of **chased**', { s: 21, a: 'middle' }); }
+    });
+    if (c === 1) note(440, 500, 400, 'The same words. Only the order is different, and with it the meaning.', { s: 24, to: [640, 260] });
+    if (c === 2) note(420, 620, 440, '**chased** looks for the animals and takes in both.', { s: 24, to: [520, 536] });
+    if (c === 3) { T(640, 541, '=', { s: 46, b: true, a: 'middle' }); note(400, 620, 480, 'Twice the same row: attention does not see the order of the words.', { s: 24, to: [640, 556] }); }
+  } },
+
+  { title: 'A row for every place', clicks: 4, draw(c) {
+    const cw = 36, ch = 50, y = 190, X = [110, 490, 870], cols = N.is.concat(['1st', '2nd', '3rd', '4th', '5th']), o = { cw, ch, s: 22, rs: 22 }, hot = c === 3 ? [1] : [], tops = m => cols.forEach((t, j) => T(m.cx(j) + 5, y - 10, t, { s: 17, turn: -50, c: GREY }));
+    const e = mat(X[0], y, N.E1, Object.assign({ role: 'data', rows: N.one, name: '@E', hot }, o)); tops(e); let p, s;
+    if (c > 1) { T(X[1] - 28, y + 137, '+', { s: 36, b: true, a: 'middle' }); p = mat(X[1], y, N.P, Object.assign({ role: 'calc', name: '@P', hot }, o)); tops(p); }
+    if (c > 2) { T(X[2] - 28, y + 137, '=', { s: 36, b: true, a: 'middle' }); s = mat(X[2], y, N.sum1, Object.assign({ role: 'yhat', name: '@E + @P', hot }, o)); tops(s); }
+    if (c === 1) note(490, 250, 420, 'The words, as before. Five more columns are still empty.', { s: 24, to: [e.right + 4, 276] });
+    if (c === 2) note(870, 250, 360, 'A second row for each word. It says in which **place** the word stands.', { s: 24, to: [p.right + 4, 276] });
+    if (c === 3) note(700, 540, 420, 'Added up: this row says duck, and it says second place.', { s: 24, to: [s.cx(1), s.bottom + 4] });
+    if (c === 4) { const d = mat(X[2], 560, [N.duck2], Object.assign({ role: 'yhat', rows: ['**duck** in the other sentence'] }, o)); note(80, 520, 440, 'There duck stands in the fifth place: another row. Now attention can see the order.', { s: 24, to: [d.x - 286, d.cy(0)] }); }
+  } },
+
+  { title: 'Several questions at once', clicks: 4, draw(c) {
+    const s = ['Alice', 'tried', 'golf', 'and', 'tennis', 'and', 'she', 'liked', 'them.'], has = [0, 2, 4, 6, 7, 8], w = words(640, 320, s, { s: 38, a: 'middle', bare: true, boxed: c === 1 ? [0, 6] : c === 2 ? [0, 2, 4, 6, 8] : has, room: has, lit: c === 1 ? [6] : c === 2 ? [8] : c === 3 ? [7] : [] });
+    const p = hook(w[6], w[0], { h: 150, from: -6 }); if (c === 1) note(700, 110, 400, 'Who is **she**? The word looks back to Alice.', { s: 24, to: [p[0] + 70, p[1] + 6] });
+    if (c > 1) { const q = hook(w[8], w[2], { h: 170, below: true, c: BLUE, from: 6 }); hook(w[8], w[4], { h: 110, below: true, c: BLUE, from: -8 }); if (c === 2) note(130, 560, 400, 'And **them**? Golf and tennis.', { s: 24, to: [q[0] - 90, q[1] - 12] }); }
+    if (c > 2) { const r = hook(w[7], w[6], { h: 70, c: GREEN, to: 12 }); if (c === 3) note(900, 130, 320, 'Who **liked** them? She did.', { s: 24, to: [r[0] + 8, r[1] + 2] }); }
+    if (c === 4) note(400, 580, 480, 'Three kinds of questions at once. So a transformer has several attentions side by side, its **heads**.', { s: 24, to: [w[5].cx, w[5].b + 2] });
+  } },
+
+  { title: 'Several heads', clicks: 4, draw(c) {
+    const H = 184, e = slab(70, 234, 96, H, { role: 'data', name: '@E', rows: 4 }), hy = [512, 326, 140], ask = ['Who is she?', 'Which games?', 'Who did it?'], x = 640, cw = 64, y = 420, col = i => x + (i + .5) * cw;
+    range(c > 1 ? 3 : 1).forEach(i => {
+      const u = unit(250, hy[i] - 58, 230, 116, 'head ' + (i + 1), ATT); arrow([[e.r + 2, 326], [208, 326], [208, hy[i]], [244, hy[i]]]); T(u.r + 14, hy[i] - 12, ask[i], { s: 20, c: GREY });
+      arrow(i ? [[u.r + 2, hy[i]], [col(i), hy[i]], [col(i), y - 6]] : [[u.r + 2, hy[i]], [x - 6, hy[i]]]); slab(x + i * cw, y, cw, H, { role: 'yhat', name: '@O_' + (i + 1), rows: 4, s: 28 });
+    });
+    if (c > 2) { slab(900, y - 24 - 192, 96, 192, { role: 'theta', name: '@W_O', s: 34 }); const o = slab(900, y, 96, H, { role: 'yhat', name: '@O', rows: 4 }); arrow([[x + 3 * cw + 4, 512], [894, 512]]); if (c === 3) note(1030, 440, 220, 'One more learned matrix joins them: a row for each word, as wide as before.', { s: 22, to: [o.r + 4, 500] }); }
+    if (c === 1) note(700, 150, 420, 'A **head** is one attention with matrices of its own. It has its own kind of question.', { s: 24, to: [486, 480] });
+    if (c === 2) note(840, 470, 400, 'Nobody tells the heads what to ask. Their questions come out of the training.', { s: 24, to: [x + 3 * cw + 4, 520] });
+    if (c === 4) note(1030, 440, 220, 'The first transformer, of 2017, had 8 heads.', { s: 22, to: [1000, 500] });
+  } },
+]);
+
+}
+{
+const KAT = 2, WUG = N.questions;
+function unit(x, y, w, h, name, chips = [], o = {}) {
+  const c = o.dim ? PALE : INK, s = o.s || 24, cw = o.cw || 44, ch = 30, g = 8, n = chips.length, rows = name.split('\n').length, tall = rows * s * 1.22 + (n ? ch + 8 : 0), top = y + (h - tall) / 2, x0 = x + w / 2 - (n * cw + (n - 1) * g) / 2;
+  box(x, y, w, h, { r: 8, w: 2.5, c, f: o.lit ? '#fff6d6' : WHITE }); T(x + w / 2, top + s * .92, name, { s, b: true, a: 'middle', c, lh: 1.22 });
+  chips.forEach((t, i) => { const q = x0 + i * (cw + g), v = top + rows * s * 1.22 + 6; box(q, v, cw, ch, { role: 'theta', w: 1.5 }); F(q + cw / 2, v + 22, t, { s: 19, a: 'middle' }); });
+  return { x, y, w, h, r: x + w, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+const plus = (x, y, r = 16) => { E('circle', { cx: x, cy: y, r, fill: WHITE, stroke: INK, 'stroke-width': 2.5 }); T(x, y + r * .62, '+', { s: r * 1.75, b: true, a: 'middle' }); };
+function lamp(x, y, w, h, v, s) {
+  box(x, y, w, h, { f: '#f4f6f8', c: GREY, w: 1.5 }); if (v == null) return;
+  E('circle', { cx: x + w / 2, cy: y + h / 2, r: Math.min(w, h) * .38, fill: v ? LIT : '#d9dee2', stroke: v ? INK : GREY, 'stroke-width': 2 }); T(x + w / 2, y + h / 2 + s * .36, String(v), { s, b: true, a: 'middle', c: v ? INK : GREY });
+}
+const ATT = ['@W_Q', '@W_K', '@W_V'];
+
+const NEW = N.after, WARM = ['warm feet?', 'good diver?'];
+part('block', [
+  { title: 'What follows from it?', clicks: 5, draw(c) {
+    const cw = 56, ch = 46, y = 450, x = 640, w2 = 120, wch = 38, k = c < 2 ? 0 : c < 3 ? 1 : 2, by = y - 14 - 42, wy = by - 8 - 7 * wch;
+    const o = mat(150, y, N.O, { role: 'yhat', cw, ch, rows: NEW, cols: WUG, cs: 17, name: '@O', hot: c === 1 || c === 2 ? [2] : c === 3 ? [3] : [] });
+    if (k) {
+      const w = mat(x, wy, N.W.map(q => q.slice(0, k)), { role: 'theta', cw: w2, ch: wch, s: 22, rows: WUG, rs: 19 }); F(w.right + 14, w.cy(3) + 11, '@W', { s: 34 });
+      T(x - 26, by + 31, '+', { s: 30, b: true, a: 'middle' }); mat(x, by, [N.b.slice(0, k)], { role: 'theta', cw: w2, ch: 42, s: 22 }); F(w.right + 14, by + 32, '@b', { s: 34 });
+      WARM.slice(0, k).forEach((t, j) => { T(x + (j + .5) * w2, wy - 10, t, { s: 19, a: 'middle' }); N.lamps.forEach((q, i) => lamp(x + j * w2, y + i * ch, w2, ch, q[j], 22)); });
+    }
+    if (c === 1) note(610, 420, 420, 'Legs and boots together: what follows? The cat has warm feet. No word of the sentence says so.', { s: 24, to: [o.right + 10, o.cy(2)] });
+    if (c === 2) note(870, 480, 370, 'Legs 1, boots 1, minus 1: above zero. The lamp is on only when both are there.', { s: 24, to: [x + w2 + 4, y + 2.5 * ch] });
+    if (c === 3) note(930, 500, 310, 'Fins, and it dives: **divefeesh** is a good diver.', { s: 24, to: [x + 2 * w2 + 4, y + 3.5 * ch] });
+    if (c === 4) note(930, 450, 310, 'The same small network works on every row. Attention collects, the network draws conclusions.', { s: 24, to: [x + 2 * w2 + 4, y + 1.5 * ch] });
+    if (c === 5) note(950, 90, 300, 'In each block the transformer of 2017 puts 2048 such questions to every row. Training finds them.', { s: 24, to: [x + 2 * w2 + 4, wy + 1.5 * wch] });
+  } },
+
+  { title: 'The shortcut', clicks: 3, draw(c) {
+    const cw = 62, ch = 50, x = 420, m = x + 3.5 * cw, o = { cw, ch, s: 26, rs: 23 };
+    const a = mat(x, 126, [N.own], Object.assign({ role: 'data', rows: ['row of **kat**'], cols: WUG, cs: 18 }, o)); arrow([[m, a.bottom + 2], [m, 222]]); const u = unit(m - 120, 228, 240, 96, 'attention', ATT); arrow([[m, u.b + 2], [m, 370]]);
+    const f = mat(x, 376, [N.found], Object.assign({ role: 'yhat', rows: ['what it found'] }, o));
+    if (c > 1) { arrow([[m, f.bottom + 2], [m, 466]]); arrow([[a.right + 2, a.cy(0)], [960, a.cy(0)], [960, 486], [m + 22, 486]], { c: HOT, w: 3.5 }); plus(m, 486, 18); arrow([[m, 506], [m, 546]]); mat(x, 552, [N.last], Object.assign({ role: 'yhat', rows: ['new row of **kat**'] }, o)); icon('cat_boots', 1090, 610, 110); }
+    if (c === 1) note(900, 340, 340, 'This time **kat** looks only for gear. Attention brings the boots, but the cat is gone.', { s: 24, to: [f.right + 4, f.cy(0)] });
+    if (c === 2) note(990, 230, 260, 'The **shortcut**: the old row goes past attention and is added again.', { s: 24, to: [964, 300] });
+    if (c === 3) note(990, 220, 260, 'The network has a shortcut too. Shortcuts also make it possible to train a model with many layers.', { s: 24, to: [964, 300] });
+  } },
+
+  { title: 'One block, then the next', clicks: 4, draw(c) {
+    const Y = 240, fr = [190, 120, 830, 200], r1 = slab(70, Y - 60, 60, 120, { role: 'data', rows: 4 }), r2 = slab(1090, Y - 60, 60, 120, { role: 'yhat', rows: 4 });
+    box(...fr, { r: 12, w: 2.5, c: GREY, f: '#f8f9fa' }); const a = unit(270, Y - 52, 220, 104, 'attention', ATT), n = unit(660, Y - 52, 180, 104, 'network', ['@W', '@b']);
+    arrow([[r1.r + 3, Y], [a.x - 6, Y]]); arrow([[a.r + 2, Y], [540, Y]]); plus(560, Y); arrow([[578, Y], [n.x - 6, Y]]); arrow([[n.r + 2, Y], [900, Y]]); plus(920, Y); arrow([[938, Y], [r2.x - 5, Y]]);
+    arrow([[232, Y], [232, 150], [560, 150], [560, Y - 19]], { c: HOT, w: 3 }); arrow([[620, Y], [620, 150], [920, 150], [920, Y - 19]], { c: HOT, w: 3 });
+    if (c === 1) note(380, 380, 460, 'A **block**: attention collects, the network draws conclusions. Each has its shortcut.', { s: 24, to: [606, 324] });
+    if (c > 1) { let x = 130; [1, 2, 3, 4].forEach(i => { box(x, 390, 150, 70, { r: 10, w: 2.5, c: GREY, f: '#f8f9fa' }); T(x + 75, 433, 'block ' + i, { s: 24, a: 'middle' }); arrow([[x + 154, 425], [x + 206, 425]]); x += 212; }); T(x + 6, 432, '\u2026', { s: 34 }); }
+    if (c === 2) note(300, 520, 560, 'Rows go in, and rows of the same size come out. So the next block can read them, and the one after it.', { s: 24, to: [530, 440] });
+    if (c > 2) {
+      const sq = (y, n, t) => { T(270, y + 24, t, { s: 23, a: 'end' }); range(n).forEach(i => box(290 + (i % 48) * 17.5, y + Math.floor(i / 48) * 24 + 4, 14, 20, { r: 2, w: 1.5, c: GREY, f: '#dfe3e7' })); };
+      sq(520, 6, 'transformer, 2017'); if (c > 3) sq(590, 96, 'GPT-3, 2020'); if (c === 3) note(480, 505, 360, 'The first transformer had 6 blocks.', { s: 24, to: [400, 536] }); if (c === 4) note(480, 520, 190, 'GPT-3 had 96.', { s: 24, to: [560, 590] });
+    }
+  } },
+]);
+
+}
+{
+const KAT = 2, WUG = N.questions;
+function unit(x, y, w, h, name, chips = [], o = {}) {
+  const c = o.dim ? PALE : INK, s = o.s || 24, cw = o.cw || 44, ch = 30, g = 8, n = chips.length, rows = name.split('\n').length, tall = rows * s * 1.22 + (n ? ch + 8 : 0), top = y + (h - tall) / 2, x0 = x + w / 2 - (n * cw + (n - 1) * g) / 2;
+  box(x, y, w, h, { r: 8, w: 2.5, c, f: o.lit ? '#fff6d6' : WHITE }); T(x + w / 2, top + s * .92, name, { s, b: true, a: 'middle', c, lh: 1.22 });
+  chips.forEach((t, i) => { const q = x0 + i * (cw + g), v = top + rows * s * 1.22 + 6; box(q, v, cw, ch, { role: 'theta', w: 1.5 }); F(q + cw / 2, v + 22, t, { s: 19, a: 'middle' }); });
+  return { x, y, w, h, r: x + w, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+}
+const plus = (x, y, r = 16) => { E('circle', { cx: x, cy: y, r, fill: WHITE, stroke: INK, 'stroke-width': 2.5 }); T(x, y + r * .62, '+', { s: r * 1.75, b: true, a: 'middle' }); };
+function lamp(x, y, w, h, v, s) {
+  box(x, y, w, h, { f: '#f4f6f8', c: GREY, w: 1.5 }); if (v == null) return;
+  E('circle', { cx: x + w / 2, cy: y + h / 2, r: Math.min(w, h) * .38, fill: v ? LIT : '#d9dee2', stroke: v ? INK : GREY, 'stroke-width': 2 }); T(x + w / 2, y + h / 2 + s * .36, String(v), { s, b: true, a: 'middle', c: v ? INK : GREY });
+}
+const ATT = ['@W_Q', '@W_K', '@W_V'];
+
+const DAY = ['Every', 'morning', 'she', 'drinks', 'coffee'], FIG = { emb: '#fde3df', att: '#fde3bf', norm: '#f3f6c6', ff: '#cfe8f5', lin: '#e0dff3', soft: '#d3eedd' };
+const hatch = (x, y, w, h) => range(5).forEach(i => { const k = (i + .5) / 5; line(x + k * w, y, x, y + k * h, { c: PALE, w: 1.2 }); line(x + w, y + k * h, x + k * w, y + h, { c: PALE, w: 1.2 }); });
+part('transformer', [
+  { title: 'No looking ahead', clicks: 4, draw(c) {
+    const x = 210, y = 170, cw = 104, ch = 76; let she = 0; DAY.forEach((w, i) => { T(x - 14, y + (i + .5) * ch + 9, w, { s: 25, a: 'end' }); T(x + (i + .5) * cw, y - 14, w, { s: 23, a: 'middle', c: GREY }); });
+    T(x - 14, y - 50, 'who reads?', { s: 18, a: 'end', c: GREY }); T(x + 2.5 * cw, y - 50, 'which word?', { s: 18, a: 'middle', c: GREY });
+    DAY.forEach((_, i) => DAY.forEach((__, j) => { const shut = c > 1 && j > i, q = [x + j * cw, y + i * ch, cw, ch]; box(...q, { f: shut ? WHITE : '#dfe3e7', c: GREY, w: 1.5 }); if (shut) { hatch(...q); T(q[0] + cw / 2, q[1] + ch / 2 + 9, '0', { s: 26, b: true, a: 'middle', c: GREY }); } }));
+    if (c === 1) { ring(x + 4 * cw + 3, y + 3 * ch + 3, cw - 6, ch - 6); note(800, 330, 440, 'In training the whole sentence lies open. After **drinks** the model has to guess coffee. It could simply look at it.', { s: 24, to: [x + 5 * cw + 8, y + 3.5 * ch] }); }
+    if (c === 2) note(800, 180, 440, 'The **mask**: all words further on are closed, their share is 0. A word reads only itself and the words before it.', { s: 24, to: [x + 5 * cw + 4, y + 1.5 * ch] });
+    if (c > 2) { T(820, y - 14, 'next word?', { s: 19, c: GREY }); DAY.slice(1).forEach((w, i) => { arrow([[x + 5 * cw + 8, y + (i + .5) * ch], [804, y + (i + .5) * ch]]); const t = words(814, y + (i + .5) * ch - 22, [w], { s: 25, h: 44, lit: [0] })[0]; if (i === 1) she = t.r + 6; }); }
+    if (c === 3) note(990, 250, 250, 'One sentence, four exercises: guess the next word.', { s: 24, to: [she, y + 1.5 * ch] });
+    if (c === 4) note(990, 250, 250, 'The answers stand in the text itself. So every text is training material, and nobody has to write answers.', { s: 24, to: [she, y + 1.5 * ch] });
+  } },
+
+  { title: 'The transformer', clicks: 8, draw(c) {
+    const y = 290, H = 184, Y = y + H / 2, list = DAY.slice(0, 4), e = slab(122, y, 64, H, { role: 'data', name: '@E', rows: 4, s: 32 }), hot = c === 8; list.forEach((w, i) => T(112, e.ry(i) + 7, w, { s: 20, a: 'end' }));
+    if (c > 1) { plus(210, Y, 14); slab(234, y, 64, H, { role: 'calc', name: '@P', rows: 4, s: 32 }); }
+    if (c > 4) [2, 1].forEach(k => box(364 + 9 * k, 196 - 9 * k, 500, 356, { r: 12, c: PALE, f: WHITE })); if (c > 4) box(364, 196, 500, 356, { r: 12, w: 2.5, c: GREY, f: '#f8f9fa' });
+    if (c > 2) { arrow([[302, Y], [398, Y]]); unit(404, Y - 62, 190, 124, 'heads\nwith mask', ATT, { s: 23, cw: 42 }); }
+    if (c > 3) { arrow([[596, Y], [656, Y]]); unit(662, Y - 62, 130, 124, 'network', ['@W', '@b'], { s: 23, cw: 42 }); }
+    if (c > 4) { plus(626, Y, 14); plus(826, Y, 14); arrow([[384, Y], [384, 270], [626, 270], [626, Y - 17]], { c: HOT, w: 3 }); arrow([[647, Y], [647, 250], [826, 250], [826, Y - 17]], { c: HOT, w: 3 }); line(794, Y, 811, Y, { w: 2.5 }); T(614, 512, 'N such blocks, one after the other', { s: 20, a: 'middle', c: GREY }); }
+    if (c > 5) { arrow([[842, Y], [898, Y]]); const r = slab(904, y, 52, H, { role: 'yhat', rows: 4, mark: [3] }), v = r.ry(3); arrow([[958, v], [992, v]]); box(998, v - 34, 118, 68, { role: 'theta' }); T(1057, v + 7, 'dictionary', { s: 20, a: 'middle', c: ROLES.theta.t }); arrow([[1118, v], [1146, v]]); ['coffee', 'tea', 'milk'].forEach((w, i) => { const q = N.invented[w]; T(1152, v - 16 + i * 26, w, { s: 19 }); T(1262, v - 16 + i * 26, q + '%', { s: 19, a: 'end', b: !i }); }); }
+    if (c > 6) { const t = words(1206, 556, ['coffee'], { s: 25, a: 'middle', h: 44, lit: [0] })[0]; arrow([[1206, 516], [1206, 550]]); arrow([[t.cx, t.b + 4], [t.cx, 660], [74, 660], [74, y + H + 10]], { c: HOT, w: 3.5 }); T(640, 648, 'to the end of the text, and all over again', { s: 21, a: 'middle' }); }
+    if (c === 1) note(230, 130, 420, 'The text so far: a row of numbers for each word.', { s: 24, to: [160, y - 4] });
+    if (c === 2) note(330, 130, 420, 'The place of each word is added.', { s: 24, to: [266, y - 4] });
+    if (c === 3) note(440, 110, 480, 'Several heads: every word asks itself and the words before it. The mask closes the rest.', { s: 24, to: [500, Y - 66] });
+    if (c === 4) note(680, 110, 480, 'The small network draws its conclusions, row by row.', { s: 24, to: [727, Y - 66] });
+    if (c === 5) note(560, 86, 660, 'With the two shortcuts this is one block. The next one reads its rows, and so on.', { s: 24, to: [760, 174] });
+    if (c === 6) note(920, 100, 320, 'The last row is compared with the whole dictionary. Shares come out.', { s: 24, to: [1057, 412] });
+    if (c === 7) note(920, 100, 320, 'One word is written, for example **coffee**. Then the model reads the longer text.', { s: 24, to: [1180, 398] });
+    if (hot) note(560, 82, 660, 'Amber: learned in training, and so are the rows of @E. In GPT-3 these are 175 billion numbers, the **parameters**.', { s: 23, to: [1057, 412] });
+  } },
+
+  { title: 'The transformer of 2017', clicks: 6, draw(c) {
+    const L = [110, 220], R = [440, 240], cl = L[0] + L[1] / 2, cr = R[0] + R[1] / 2, off = c === 6, seen = { 2: ['norm', 'ff'], 5: ['cross'] }[c] || [], thin = { w: 2, h: 11 };
+    const b = (q, y, h, t, f, tag) => { const lit = seen.includes(tag); box(q[0], y, q[1], h, { f: FIG[f], c: lit ? HOT : INK, w: lit ? 4.5 : 1.8, r: 5 }); const k = t.split('\n').length; T(q[0] + q[1] / 2, y + h / 2 + 6 - (k - 1) * 11, t, { s: 18, a: 'middle', lh: 1.2 }); };
+    const frame = (q, y, h, on) => box(q[0] - 26, y, q[1] + 52, h, { r: 14, w: on ? 5 : 2, c: on ? HOT : GREY, f: '#f8f9fa' });
+    const add = (q, y0, y1, side) => arrow([[q[0] + q[1] / 2, y0], [side, y0], [side, y1], [side < q[0] ? q[0] - 1 : q[0] + q[1] + 1, y1]], thin), pe = (x, y) => { E('circle', { cx: x, cy: y, r: 13, fill: WHITE, stroke: INK, 'stroke-width': 1.8 }); path(range(17).map(i => [x - 10 + i * 1.25, y - 6 * Math.sin(i * Math.PI / 8)]), { w: 1.8 }); };
+    fade(off ? .22 : 1, () => {
+      frame(L, 366, 224, c === 3); T(cl, 706, 'Inputs', { s: 18, a: 'middle' }); arrow([[cl, 690], [cl, 676]], thin); b(L, 638, 36, 'Input Embedding', 'emb'); arrow([[cl, 636], [cl, 627]], thin); arrow([[cl, 601], [cl, 558]], thin); plus(cl, 614, 12); line(cl - 60, 614, cl - 13, 614); pe(cl - 74, 614); T(cl - 94, 611, 'Positional\nEncoding', { s: 16, a: 'end' });
+      b(L, 504, 52, 'Multi-Head\nAttention', 'att'); b(L, 476, 26, 'Add & Norm', 'norm', 'norm'); arrow([[cl, 474], [cl, 462]], thin); b(L, 408, 52, 'Feed\nForward', 'ff', 'ff'); b(L, 380, 26, 'Add & Norm', 'norm', 'norm'); add(L, 582, 489, L[0] - 14); add(L, 468, 393, L[0] - 14); T(L[0] - 40, 484, 'N\u00d7', { s: 21, a: 'end' });
+    });
+    frame(R, 266, 324, c === 4 || off); if (!off) arrow([[cl, 378], [cl, 340], [384, 340], [384, 463], [cr - 50, 463], [cr - 50, 454]], { w: c === 5 ? 4 : 2, h: c === 5 ? 13 : 11, c: c === 5 ? HOT : INK }); T(cr, 706, 'Outputs (shifted right)', { s: 18, a: 'middle' }); arrow([[cr, 690], [cr, 676]], thin); b(R, 638, 36, 'Output Embedding', 'emb'); arrow([[cr, 636], [cr, 627]], thin); arrow([[cr, 601], [cr, 558]], thin); plus(cr, 614, 12); line(cr + 13, 614, cr + 60, 614); pe(cr + 74, 614); T(cr + 94, 611, 'Positional\nEncoding', { s: 16 });
+    b(R, 504, 52, 'Masked\nMulti-Head Attention', 'att'); b(R, 476, 26, 'Add & Norm', 'norm', 'norm'); if (!off) { arrow([[cr + 40, 474], [cr + 40, 454]], thin); b(R, 400, 52, 'Multi-Head\nAttention', 'att', 'cross'); b(R, 372, 26, 'Add & Norm', 'norm', 'norm'); } arrow([[cr, off ? 474 : 370], [cr, 358]], thin);
+    b(R, 304, 52, 'Feed\nForward', 'ff', 'ff'); b(R, 276, 26, 'Add & Norm', 'norm', 'norm'); const rx = R[0] + R[1] + 14; add(R, 582, 489, rx); if (!off) add(R, 468, 385, rx); add(R, 364, 289, rx); T(R[0] + R[1] + 40, 430, 'N\u00d7', { s: 21 });
+    arrow([[cr, 274], [cr, 250]], thin); b(R, 214, 34, 'Linear', 'lin'); arrow([[cr, 212], [cr, 194]], thin); b(R, 158, 34, 'Softmax', 'soft'); arrow([[cr, 156], [cr, 138]], thin); T(cr, 126, 'Output Probabilities', { s: 18, a: 'middle' });
+    if (c === 1) note(800, 140, 430, 'The first transformer, made to translate. N is 6, and every attention has 8 heads. You know every box now.', { s: 24, to: [712, 230] });
+    if (c === 2) note(800, 250, 430, '**Add** is the shortcut, **Norm** brings all rows to one scale. **Feed Forward** is the small network. **Linear** is the dictionary.', { s: 24, to: [690, 316] });
+    if (c === 3) note(40, 130, 350, 'The left tower reads the English sentence. It has no mask: the sentence is complete from the start.', { s: 24, to: [130, 360] });
+    if (c === 4) note(800, 250, 430, 'The right tower writes the German sentence word by word, with a mask.', { s: 24, to: [712, 320] });
+    if (c === 5) note(800, 300, 430, 'Here the two meet. The queries come from the German words, the keys and values from the English ones.', { s: 24, to: [690, 426] });
+    if (c === 6) note(800, 250, 430, 'GPT stands for generative pre-trained **transformer**: only the right tower, without the middle attention.', { s: 24, to: [712, 320] });
+    T(800, 640, 'After Figure 1 of Vaswani et al. (2017),\nAttention Is All You Need', { s: 18, c: GREY }); link(800, 690, 'arxiv.org/abs/1706.03762', 'https://arxiv.org/abs/1706.03762', { s: 18 });
+  } },
+]);
+
+}
+</script>
+</body>
+</html>

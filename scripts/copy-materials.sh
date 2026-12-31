@@ -24,6 +24,7 @@ d2-lecture-material  3-gradient-descent-part-2/map-of-guesses/index.html  HN-PAG
 d2-lecture-material  4-pytorch/one-minute-ahead/index.html  HN-PAGE  public/viz/d2/one-minute-ahead/index.html
 d2-lecture-material  5-coding-agents/agent-at-work/index.html  HN-PAGE  public/viz/d2/agent-at-work/index.html
 d4-lecture-material  1-attention/wuggish/index.html  HN-PAGE  public/viz/d4/wuggish/index.html
+d4-lecture-material  2-transformers/next-word/index.html  HN-PAGE  public/viz/d4/next-word/index.html
 d5-lecture-material  2-reasoning-models/shell-game/page/index.html  HN-PAGE  public/viz/d5/shell-game/index.html
 d5-lecture-material  3-agentic-ai/spy-game/page/index.html  HN-PAGE  public/viz/d5/stolen-recipe/index.html
 d5-lecture-material  3-agentic-ai/agents/page/index.html  HN-PAGE  public/viz/d5/inside-the-robot/index.html

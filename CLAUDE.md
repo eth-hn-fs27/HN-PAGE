@@ -56,6 +56,7 @@ Copies from `d4-lecture-material`.
 | Page | Topic |
 |---|---|
 | `public/viz/d4/wuggish/` | Attention mechanisms |
+| `public/viz/d4/next-word/` | Transformers |
 
 ## Pages of Day 5
 

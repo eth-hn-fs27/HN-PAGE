@@ -375,7 +375,19 @@ export const days: CourseDay[] = [
           },
         ],
       },
-      { time: '09:30', title: 'Transformers', type: 'lecture' },
+      {
+        time: '09:30',
+        title: 'Transformers',
+        type: 'lecture',
+        links: [
+          {
+            label: 'Which word comes next?',
+            url: viz(4, 'next-word'),
+            description:
+              'A small writer for the made-up language first. Then what real sentences need beyond attention, until the whole transformer stands in one diagram.',
+          },
+        ],
+      },
       { time: '10:00', title: 'Coffee break, until 10:30', type: 'break' },
       { time: '10:30', title: 'Large language models, part 1', type: 'lecture' },
       { time: '11:00', title: '', type: 'exercise' },
@@ -398,6 +410,11 @@ export const days: CourseDay[] = [
         group: 'Visualizations',
         label: 'Attention: a cat, a duck and a fish',
         url: viz(4, 'wuggish'),
+      },
+      {
+        group: 'Visualizations',
+        label: 'Transformers: which word comes next?',
+        url: viz(4, 'next-word'),
       },
     ],
     // Empty: no notebook is out yet. The links above get their colours and descriptions.
